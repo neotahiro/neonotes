@@ -4,9 +4,12 @@ import type { WorkspaceNode } from "./types";
 export const byCreated = (a: WorkspaceNode, b: WorkspaceNode) =>
   a.createdAt - b.createdAt || a.id.localeCompare(b.id);
 
-/** Pinned items first, then oldest first. This is the order the sidebar shows. */
+/** Where a node sits among its neighbours. Nodes that were never moved use the time they were created. */
+export const orderOf = (n: WorkspaceNode): number => n.order ?? n.createdAt;
+
+/** Pinned items first, then by position (see orderOf). This is the order the sidebar shows. */
 export const byDisplayOrder = (a: WorkspaceNode, b: WorkspaceNode) =>
-  Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || byCreated(a, b);
+  Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || orderOf(a) - orderOf(b) || byCreated(a, b);
 
 /** The node's own id plus the ids of everything nested inside it. */
 export function descendantIds(nodes: WorkspaceNode[], id: string): Set<string> {

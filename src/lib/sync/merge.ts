@@ -90,6 +90,7 @@ export function planPull(
         parentId: parentLocal,
         favorite: r.favorite,
         pinned: r.pinned ?? false,
+        ...(r.order !== undefined ? { order: r.order } : {}),
         content: existing?.content ?? "",
         createdAt: r.createdAt,
         updatedAt: version,

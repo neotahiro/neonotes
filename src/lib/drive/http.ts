@@ -59,6 +59,7 @@ export function parseCreate(b: unknown): CreateBody | null {
     name === null ||
     typeof b.favorite !== "boolean" ||
     (b.pinned !== undefined && typeof b.pinned !== "boolean") ||
+    (b.order !== undefined && !validOrder(b.order)) ||
     typeof b.createdAt !== "number" || !Number.isFinite(b.createdAt) ||
     !parentOk(b.parentDriveId ?? null) ||
     content.length > MAX_CONTENT ||
@@ -67,7 +68,7 @@ export function parseCreate(b: unknown): CreateBody | null {
     return null;
   }
   return {
-    localId: b.localId, kind: b.kind, name, favorite: b.favorite, pinned: b.pinned === true, createdAt: b.createdAt,
+    localId: b.localId, kind: b.kind, name, favorite: b.favorite, pinned: b.pinned === true, ...(b.order !== undefined ? { order: b.order as number } : {}), createdAt: b.createdAt,
     parentDriveId: (b.parentDriveId ?? null) as string | null, content,
     writer: typeof b.writer === "string" ? b.writer : undefined,
   };
@@ -88,6 +89,10 @@ export function parseUpdate(b: unknown): UpdateBody | null {
   if (b.pinned !== undefined) {
     if (typeof b.pinned !== "boolean") return null;
     out.pinned = b.pinned;
+  }
+  if (b.order !== undefined) {
+    if (!validOrder(b.order)) return null;
+    out.order = b.order as number;
   }
   if (b.parentDriveId !== undefined) {
     if (!parentOk(b.parentDriveId)) return null;
@@ -111,6 +116,8 @@ export function parseUpdate(b: unknown): UpdateBody | null {
   }
   return out;
 }
+
+const validOrder = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e15;
 
 export type TrashAction = { action: "restore" | "delete"; id: string } | { action: "empty" };
 

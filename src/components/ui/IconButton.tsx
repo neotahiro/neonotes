@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +7,7 @@ interface IconButtonProps {
   label: string;
   /** Shown in the tooltip, e.g. "Ctrl+B". */
   shortcut?: string;
-  onClick?: () => void;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   active?: boolean;
   disabled?: boolean;
   size?: "sm" | "md";

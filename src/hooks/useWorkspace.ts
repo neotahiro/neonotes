@@ -4,6 +4,7 @@ import { seedNodes } from "@/lib/mock-data";
 import { loadWorkspace, persist } from "@/lib/storage/localStore";
 import { remoteApi } from "@/lib/sync/remote";
 import { byCreated, descendantIds } from "@/lib/tree";
+import { applyPatches, planPlacement, planSort, planStep, type Placement, type SortMode } from "@/lib/order";
 import type { NodeKind, WorkspaceNode } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { useDriveSync } from "./useDriveSync";
@@ -242,6 +243,32 @@ export function useWorkspace() {
   );
 
   /** Moves a note or folder into another folder (or to the top level). Returns false if not allowed. */
+  const place = useCallback(
+    (id: string, to: Placement) => {
+      const patches = planPlacement(nodesRef.current, id, to);
+      if (!patches) return false;
+      mutate((prev) => applyPatches(prev, patches, Date.now()));
+      return true;
+    },
+    [mutate],
+  );
+
+  /** Moves an item one place up (-1) or down (1) among the items next to it. */
+  const step = useCallback((id: string, direction: -1 | 1) => {
+    const patches = planStep(nodesRef.current, id, direction);
+    if (!patches) return false;
+    mutate((prev) => applyPatches(prev, patches, Date.now()));
+    return true;
+  }, [mutate]);
+
+  /** Puts everything in one folder (null = the top level) in order, once. */
+  const sortFolder = useCallback((parentId: string | null, mode: SortMode) => {
+    const patches = planSort(nodesRef.current, parentId, mode);
+    if (!patches) return false;
+    mutate((prev) => applyPatches(prev, patches, Date.now()));
+    return true;
+  }, [mutate]);
+
   const move = useCallback(
     (id: string, parentId: string | null) => {
       const list = nodesRef.current;
@@ -252,7 +279,10 @@ export function useWorkspace() {
         if (!target || target.kind !== "folder") return false;
         if (descendantIds(list, id).has(parentId)) return false; // would nest a folder inside itself
       }
-      mutate((prev) => prev.map((n) => (n.id === id ? { ...n, parentId, updatedAt: Date.now() } : n)));
+      // It goes to the end of the new folder (next to the items of its own kind: pinned or not).
+      const patches = planPlacement(list, id, { parentId, beforeId: null });
+      if (!patches) return false;
+      mutate((prev) => applyPatches(prev, patches, Date.now()));
       return true;
     },
     [mutate],
@@ -271,7 +301,7 @@ export function useWorkspace() {
 
   return {
     nodes, activeId, ready, status, revision, notice, dismissNotice: () => setNotice(null), syncNow,
-    select: setActive, create, rename, setContent, toggleFavorite, togglePin, remove, move,
+    select: setActive, create, rename, setContent, toggleFavorite, togglePin, remove, move, place, step, sortFolder,
   };
 }
 

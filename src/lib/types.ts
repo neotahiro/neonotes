@@ -9,6 +9,11 @@ export interface WorkspaceNode {
   favorite: boolean;
   /** Pinned items stay at the top of their folder. Missing means not pinned. */
   pinned?: boolean;
+  /**
+   * Where it sits among its neighbours (lower is higher up). Missing means "by creation time",
+   * so notes that were never moved keep the order they always had.
+   */
+  order?: number;
   /** TipTap HTML. Empty for folders. */
   content: string;
   /** Present once the node has been saved to Drive. */
@@ -48,6 +53,7 @@ export interface RemoteNode {
   parentId: string | null;
   favorite: boolean;
   pinned?: boolean;
+  order?: number;
   createdAt: number;
   modified: string;
   /** Id of the device that last wrote this file. */
@@ -71,6 +77,7 @@ export interface CreateBody {
   name: string;
   favorite: boolean;
   pinned?: boolean;
+  order?: number;
   createdAt: number;
   parentDriveId: string | null;
   content: string;
@@ -81,6 +88,7 @@ export interface UpdateBody {
   name?: string;
   favorite?: boolean;
   pinned?: boolean;
+  order?: number;
   /** Drive id of the new parent, or null for the top level. Omit if the parent didn't change. */
   parentDriveId?: string | null;
   content?: string;

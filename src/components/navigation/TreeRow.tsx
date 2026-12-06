@@ -1,12 +1,15 @@
 "use client";
 import { useState } from "react";
-import type { DragEvent } from "react";
-import { ChevronRight, FileText, FilePlus, Folder, FolderInput, FolderOpen, Pencil, Pin, Star, Trash2 } from "lucide-react";
+import {
+  ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpDown, ArrowUpZA, CalendarArrowDown, CalendarArrowUp, ChevronRight, FileText, FilePlus,
+  Folder, FolderInput, FolderOpen, Pencil, Pin, Star, Trash2,
+} from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
+import type { SortMode } from "@/lib/order";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/IconButton";
-
-export const DRAG_TYPE = "application/x-noenotes-id";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { useTreeDragContext } from "./treeDrag";
 
 export interface TreeActions {
   onSelect: (node: WorkspaceNode) => void;
@@ -20,7 +23,12 @@ export interface TreeActions {
   onPin: (id: string) => void;
   onAddDoc: (parentId: string) => void;
   onMove: (node: WorkspaceNode) => void;
-  onDropOn: (draggedId: string, targetFolderId: string) => void;
+  /** Moves an item one place up or down among its neighbours. */
+  onStep: (id: string, direction: -1 | 1) => void;
+  /** Whether there is room to move that way (used to grey out the menu entry). */
+  canStep: (id: string, direction: -1 | 1) => boolean;
+  /** Sorts what is inside a folder (null = the top level) once. */
+  onSort: (parentId: string | null, mode: SortMode) => void;
 }
 
 interface TreeRowProps extends TreeActions {
@@ -30,52 +38,57 @@ interface TreeRowProps extends TreeActions {
   expanded: boolean;
   editing: boolean;
   hint?: string;
+  /** A row in a flat list (favourites): draggable, but not a place to drop. */
+  flat?: boolean;
 }
 
 const reveal =
   "flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100";
 
+/** The four ways to sort a folder, as menu entries. */
+export function sortMenuItems(onPick: (mode: SortMode) => void): MenuItem[] {
+  return [
+    { kind: "item", label: "A to Z", icon: ArrowDownAZ, onSelect: () => onPick("az") },
+    { kind: "item", label: "Z to A", icon: ArrowUpZA, onSelect: () => onPick("za") },
+    { kind: "item", label: "Newest first", icon: CalendarArrowDown, onSelect: () => onPick("newest") },
+    { kind: "item", label: "Oldest first", icon: CalendarArrowUp, onSelect: () => onPick("oldest") },
+  ];
+}
+
 export function TreeRow(p: TreeRowProps) {
   const { node, depth, active, expanded, editing } = p;
   const isFolder = node.kind === "folder";
   const [draft, setDraft] = useState(node.name);
-  const [over, setOver] = useState(false);
+  const [menu, setMenu] = useState<DOMRect | null>(null);
   const Icon = isFolder ? (expanded ? FolderOpen : Folder) : FileText;
 
-  const dropProps = isFolder
-    ? {
-        onDragOver: (e: DragEvent) => {
-          if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "move";
-          setOver(true);
-        },
-        onDragLeave: (e: DragEvent) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-        },
-        onDrop: (e: DragEvent) => {
-          e.preventDefault();
-          setOver(false);
-          const id = e.dataTransfer.getData(DRAG_TYPE);
-          if (id) p.onDropOn(id, node.id);
-        },
-      }
-    : {};
+  const drag = useTreeDragContext();
+  const dnd = drag.bindRow(node, { expanded, flat: Boolean(p.flat), editing });
+  const at = drag.indicator?.kind === "row" && drag.indicator.targetId === node.id ? drag.indicator.zone : null;
+  const indent = 6 + depth * 14;
+
+  const menuItems: MenuItem[] = [
+    { kind: "item", label: "Move up", icon: ArrowUp, disabled: !p.canStep(node.id, -1), onSelect: () => p.onStep(node.id, -1) },
+    { kind: "item", label: "Move down", icon: ArrowDown, disabled: !p.canStep(node.id, 1), onSelect: () => p.onStep(node.id, 1) },
+    { kind: "item", label: "Move to folder…", icon: FolderInput, onSelect: () => p.onMove(node) },
+    ...(isFolder
+      ? ([{ kind: "separator" }, { kind: "heading", label: "Sort what’s inside" }, ...sortMenuItems((mode) => p.onSort(node.id, mode))] as MenuItem[])
+      : []),
+  ];
 
   return (
     <div
-      draggable={!editing}
-      onDragStart={(e) => {
-        e.dataTransfer.setData(DRAG_TYPE, node.id);
-        e.dataTransfer.effectAllowed = "move";
-      }}
-      {...dropProps}
+      {...dnd}
       className={cn(
-        "group flex h-8 items-center gap-1 rounded-md pr-1 text-sm transition-colors",
-        over ? "bg-accent-soft ring-1 ring-accent" : active ? "bg-accent-soft text-ink" : "text-ink hover:bg-hover",
+        "group relative flex h-8 select-none items-center gap-1 rounded-md pr-1 text-sm transition-colors [-webkit-touch-callout:none]",
+        at === "inside" ? "bg-accent-soft ring-1 ring-accent" : active ? "bg-accent-soft text-ink" : "text-ink hover:bg-hover",
+        drag.draggingId === node.id && "opacity-40",
       )}
-      style={{ paddingLeft: 6 + depth * 14 }}
+      style={{ paddingLeft: indent }}
     >
+      {at === "before" && <div aria-hidden className="pointer-events-none absolute right-1 top-0 z-10 h-0.5 -translate-y-1/2 rounded-full bg-accent" style={{ left: indent }} />}
+      {at === "after" && <div aria-hidden className="pointer-events-none absolute bottom-0 right-1 z-10 h-0.5 translate-y-1/2 rounded-full bg-accent" style={{ left: indent }} />}
+
       {isFolder ? (
         <button
           type="button"
@@ -120,7 +133,7 @@ export function TreeRow(p: TreeRowProps) {
       )}
 
       {!editing && (
-        <div className={reveal}>
+        <div className={reveal} data-no-drag>
           <IconButton size="sm" icon={Pin} label={node.pinned ? "Unpin" : "Pin to top"} active={Boolean(node.pinned)} onClick={() => p.onPin(node.id)} />
           {isFolder ? (
             <IconButton size="sm" icon={FilePlus} label="New document in folder" onClick={() => p.onAddDoc(node.id)} />
@@ -133,11 +146,18 @@ export function TreeRow(p: TreeRowProps) {
               onClick={() => p.onFavorite(node.id)}
             />
           )}
-          <IconButton size="sm" icon={FolderInput} label="Move to…" onClick={() => p.onMove(node)} />
+          <IconButton
+            size="sm"
+            icon={ArrowUpDown}
+            label="Move and arrange"
+            active={menu !== null}
+            onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
+          />
           <IconButton size="sm" icon={Pencil} label="Rename" onClick={() => p.onStartRename(node.id)} />
           <IconButton size="sm" icon={Trash2} label="Delete" onClick={() => p.onDelete(node)} />
         </div>
       )}
+      {menu && <Menu anchor={menu} label="Move and arrange" items={menuItems} onClose={() => setMenu(null)} />}
     </div>
   );
 }

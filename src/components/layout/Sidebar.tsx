@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { FilePlus, FolderPlus, Search, Star, Trash2 } from "lucide-react";
+import { ArrowDownUp, FilePlus, FolderPlus, Search, Star, Trash2 } from "lucide-react";
 import type { Workspace } from "@/hooks/useWorkspace";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
 import { cn, stripHtml } from "@/lib/utils";
@@ -9,7 +9,10 @@ import { tagKey } from "@/lib/editor/noteSettings";
 import { byDisplayOrder } from "@/lib/tree";
 import { TagList } from "./TagList";
 import { FileTree } from "@/components/navigation/FileTree";
-import { DRAG_TYPE, TreeRow, type TreeActions } from "@/components/navigation/TreeRow";
+import { TreeRow, sortMenuItems, type TreeActions } from "@/components/navigation/TreeRow";
+import { DragGhost, TreeDragProvider, useTreeDrag } from "@/components/navigation/treeDrag";
+import { Menu } from "@/components/ui/Menu";
+import { planStep } from "@/lib/order";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
@@ -38,7 +41,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
   const [pendingDelete, setPendingDelete] = useState<WorkspaceNode | null>(null);
   const [moving, setMoving] = useState<WorkspaceNode | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null); // folder that new items are created in
-  const [rootOver, setRootOver] = useState(false);
+  const [rootMenu, setRootMenu] = useState<DOMRect | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
 
   // After loading, open the folders that contain the current document.
@@ -67,9 +70,21 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
     setEditingId(ws.create(kind, target?.id ?? null));
   };
 
+  // "Move to folder…": the item goes to the end of that folder, which then opens.
   const moveTo = (id: string, parentId: string | null) => {
     if (ws.move(id, parentId) && parentId) expand(parentId);
   };
+
+  // Dragging to reorder or to move into a folder. A folder you drop into opens so you can see where it went.
+  const drag = useTreeDrag({
+    nodes: ws.nodes,
+    expanded,
+    place: (id, to) => {
+      const ok = ws.place(id, to);
+      if (ok && to.parentId) expand(to.parentId);
+      return ok;
+    },
+  });
 
   const actions: TreeActions = {
     onSelect: (n) => {
@@ -105,7 +120,9 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
       setEditingId(ws.create("doc", parentId));
     },
     onMove: setMoving,
-    onDropOn: moveTo,
+    onStep: ws.step,
+    canStep: (id, direction) => planStep(ws.nodes, id, direction) !== null,
+    onSort: ws.sortFolder,
   };
 
   const q = query.trim().toLowerCase();
@@ -140,11 +157,13 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
       expanded={false}
       editing={n.id === editingId}
       hint={hint}
+      flat
     />
   );
 
   return (
-    <>
+    <TreeDragProvider value={drag}>
+      <DragGhost ghost={drag.ghost} />
       {/* Mobile backdrop */}
       <div
         onClick={onClose}
@@ -194,7 +213,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
           </label>
         </div>
 
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        <nav data-tree-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {filtering ? (
             <>
               {!q && <TagList tags={tagIndex.all} active={tagFilter} onPick={onTagFilter} />}
@@ -228,32 +247,34 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
                 </section>
               )}
               <section>
-                <h2 className="text-xs font-medium text-muted">
-                  <button
-                    type="button"
-                    title="Create new items at the top level, or drop a note here to move it out of its folder"
-                    onClick={() => setTargetId(null)}
-                    onDragOver={(e) => {
-                      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-                      e.preventDefault();
-                      setRootOver(true);
-                    }}
-                    onDragLeave={() => setRootOver(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setRootOver(false);
-                      const id = e.dataTransfer.getData(DRAG_TYPE);
-                      if (id) moveTo(id, null);
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left transition-colors hover:text-ink",
-                      rootOver && "bg-accent-soft ring-1 ring-accent",
-                    )}
-                  >
-                    Documents
-                    {target && <span className="min-w-0 truncate font-normal">· adding to {target.name}</span>}
-                  </button>
-                </h2>
+                <div className="flex items-center gap-1 text-xs font-medium text-muted">
+                  <h2 className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      title="Create new items at the top level, or drop a note here to move it out of its folder"
+                      onClick={() => setTargetId(null)}
+                      {...drag.rootProps}
+                      className={cn(
+                        "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left transition-colors hover:text-ink",
+                        drag.indicator?.kind === "root" && "bg-accent-soft ring-1 ring-accent",
+                      )}
+                    >
+                      Documents
+                      {target && <span className="min-w-0 truncate font-normal">· adding to {target.name}</span>}
+                    </button>
+                  </h2>
+                  {ws.nodes.some((n) => n.parentId === null) && (
+                    <IconButton size="sm" icon={ArrowDownUp} label="Sort the top level" active={rootMenu !== null} onClick={(e) => setRootMenu(e.currentTarget.getBoundingClientRect())} />
+                  )}
+                </div>
+                {rootMenu && (
+                  <Menu
+                    anchor={rootMenu}
+                    label="Sort the top level"
+                    onClose={() => setRootMenu(null)}
+                    items={[{ kind: "heading", label: "Sort the top level" }, ...sortMenuItems((mode) => ws.sortFolder(null, mode))]}
+                  />
+                )}
                 <FileTree
                   {...actions}
                   nodes={ws.nodes}
@@ -311,6 +332,6 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
         }}
         onClose={() => setMoving(null)}
       />
-    </>
+    </TreeDragProvider>
   );
 }
