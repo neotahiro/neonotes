@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
@@ -35,11 +35,13 @@ const tableButton = "h-7 shrink-0 rounded-md px-2 text-xs transition-colors hove
 interface ToolbarProps {
   editor: Editor;
   extra?: ToolbarExtra;
+  /** Called with how many pixels of the writing area the toolbar (and any open panel) covers. 0 when it goes away. */
+  onCoveredChange?: (px: number) => void;
   spacing: Spacing;
   onSpacingChange: (next: Spacing) => void;
 }
 
-export function Toolbar({ editor, extra, spacing, onSpacingChange }: ToolbarProps) {
+export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChange }: ToolbarProps) {
   const mod = useModKey();
   const keyboard = useKeyboardInset();
   const [linkOpen, setLinkOpen] = useState(false);
@@ -48,6 +50,27 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange }: ToolbarProp
   const rootRef = useRef<HTMLDivElement>(null);
   const extraRef = useRef(extra);
   extraRef.current = extra;
+  const coveredRef = useRef(onCoveredChange);
+  coveredRef.current = onCoveredChange;
+
+  // Tell the editor how much of the writing area is hidden under the toolbar, so it can keep your cursor above it.
+  // This changes when a panel opens or closes, when the phone's keyboard comes up, and when the window is resized.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const area = root?.offsetParent as HTMLElement | null;
+    if (!root || !area) return;
+    const report = () => coveredRef.current?.(Math.max(0, area.getBoundingClientRect().bottom - root.getBoundingClientRect().top));
+    report();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(report);
+    observer?.observe(root);
+    observer?.observe(area);
+    window.addEventListener("resize", report);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", report);
+      coveredRef.current?.(0);
+    };
+  }, [keyboard]);
   const [linkValue, setLinkValue] = useState("");
   const [linkError, setLinkError] = useState("");
   const [hasTarget, setHasTarget] = useState(true);

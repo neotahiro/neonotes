@@ -34,6 +34,8 @@ import { uid } from "@/lib/utils";
 import { Toolbar } from "./Toolbar";
 import { countWords } from "@/lib/editor/wordCount";
 import { joinSettings, splitSettings } from "@/lib/editor/noteSettings";
+import { applyCovered, makeMargin, makeThreshold } from "@/lib/editor/scrollAvoid";
+import { useTypewriter } from "@/hooks/useTypewriter";
 import type { Spacing } from "@/lib/editor/spacing";
 import { ActiveBlock } from "@/lib/editor/activeBlock";
 import { GoalMeter } from "@/components/tools/GoalMeter";
@@ -70,11 +72,13 @@ interface EditorProps {
   currentId?: string;
   /** Called when a link to another note is clicked. */
   onOpenNote?: (id: string) => void;
+  /** Typewriter scrolling: keep the line you are typing at one height on the screen. */
+  typewriter?: boolean;
   /** Called when a tag under the title is clicked. */
   onTagClick?: (tag: string) => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -83,6 +87,14 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   settingsRef.current = settings;
 
   // Links between notes: the "[[" menu, the toolbar panel, and keeping link titles current.
+  // How much of the bottom of the writing area is hidden under the toolbar. The editor reads these two objects each time
+  // it scrolls, so it keeps the cursor line above the toolbar (see scrollAvoid.ts).
+  const scrollThreshold = useRef(makeThreshold()).current;
+  const scrollMargin = useRef(makeMargin()).current;
+  const covered = useRef(0);
+  const scroller = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+
   const notesRef = useRef(notes);
   notesRef.current = notes;
   const openRef = useRef(onOpenNote);
@@ -134,6 +146,8 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     ],
     editorProps: {
       attributes: { class: "editor-prose", "aria-label": "Document body" },
+      scrollThreshold,
+      scrollMargin,
       handleDOMEvents: {
         // Clicking a link to another note opens that note.
         click: (_view, event) => {
@@ -179,6 +193,21 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     if (editor) onContentChange(joinSettings(editor.getHTML(), { ...settingsRef.current, spacing: next }));
   };
 
+  editorRef.current = editor;
+
+  // The toolbar reports how tall it is (it grows when a panel opens). If that hides the line you are on, scroll it clear.
+  const onCoveredChange = useCallback(
+    (px: number) => {
+      const grew = px > covered.current + 8;
+      covered.current = px;
+      applyCovered(scrollThreshold, scrollMargin, px);
+      if (grew) requestAnimationFrame(() => editorRef.current?.commands.scrollIntoView());
+    },
+    [scrollThreshold, scrollMargin],
+  );
+
+  useTypewriter(editor, scroller, covered, typewriter);
+
   const handledSignal = useRef(focusSignal);
   useEffect(() => {
     if (editor && focusSignal !== handledSignal.current) {
@@ -215,13 +244,13 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   return (
     <main className={cn("flex min-h-0 flex-1 flex-col", focusMode && dimOthers && "focus-dim")}>
       <div className="relative min-h-0 flex-1">
-        <div className="h-full overflow-y-auto" style={{
+        <div ref={scroller} className="h-full overflow-y-auto" style={{
             "--zoom": view.zoom / 100,
             "--lh": spacing.lineHeight,
             "--ps": `${spacing.paragraph}em`,
             "--ws": `${spacing.word}em`,
           } as CSSProperties}>
-          <div className={cn("mx-auto w-full px-5 pb-32 pt-10 sm:px-8 sm:pt-14", WIDTH_CLASS[view.width])}>
+          <div className={cn("mx-auto w-full px-5 pt-10 sm:px-8 sm:pt-14", typewriter ? "pb-[55vh]" : "pb-32", WIDTH_CLASS[view.width])}>
             <input
               value={title}
               onChange={(e) => onTitleChange(e.target.value)}
@@ -245,6 +274,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
         {editor && !focusMode && (
           <Toolbar
             editor={editor}
+            onCoveredChange={onCoveredChange}
             spacing={spacing}
             onSpacingChange={changeSpacing}
             extra={{

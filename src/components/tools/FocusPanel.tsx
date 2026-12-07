@@ -5,9 +5,11 @@ interface FocusPanelProps {
   onDimChange: (dim: boolean) => void;
   onStart: () => void;
   disabled: boolean;
+  typewriter: boolean;
+  onTypewriterChange: (on: boolean) => void;
 }
 
-export function FocusPanel({ dim, onDimChange, onStart, disabled }: FocusPanelProps) {
+export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange }: FocusPanelProps) {
   return (
     <div className="space-y-3">
       <div>
@@ -31,6 +33,19 @@ export function FocusPanel({ dim, onDimChange, onStart, disabled }: FocusPanelPr
       >
         {disabled ? "Open a note first" : "Start focus mode"}
       </button>
+
+      <div className="space-y-2 border-t border-line pt-3">
+        <h2 className="text-sm font-medium">Long writing sessions</h2>
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+          <span>
+            Typewriter scrolling
+            <span className="block text-xs text-muted">
+              Keeps the line you’re typing at the same height on the screen. The text moves up instead of your eyes moving down. Works in and out of focus mode.
+            </span>
+          </span>
+          <input type="checkbox" checked={typewriter} onChange={(e) => onTypewriterChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
+        </label>
+      </div>
     </div>
   );
 }

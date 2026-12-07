@@ -17,6 +17,7 @@ import { TopBar } from "./TopBar";
 import { TopTools } from "./TopTools";
 
 const DIM_KEY = "noenotes-focus-dim";
+const TYPEWRITER_KEY = "noenotes-typewriter";
 
 export function AppShell({ user }: { user: UserInfo }) {
   const ws = useWorkspace();
@@ -26,11 +27,19 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [focus, setFocus] = useState(false);
   const [dimOthers, setDimOthers] = useState(false);
   const [words, setWords] = useState(0);
+  const [typewriter, setTypewriter] = useState(false);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const timer = useTimer();
 
   useEffect(() => {
-    try { setDimOthers(localStorage.getItem(DIM_KEY) === "1"); } catch { /* storage unavailable */ }
+    try {
+      setDimOthers(localStorage.getItem(DIM_KEY) === "1");
+      setTypewriter(localStorage.getItem(TYPEWRITER_KEY) === "1");
+    } catch { /* storage unavailable */ }
+  }, []);
+  const changeTypewriter = useCallback((on: boolean) => {
+    setTypewriter(on);
+    try { localStorage.setItem(TYPEWRITER_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
   }, []);
   const changeDim = useCallback((dim: boolean) => {
     setDimOthers(dim);
@@ -129,6 +138,8 @@ export function AppShell({ user }: { user: UserInfo }) {
                 dim={dimOthers}
                 onDimChange={changeDim}
                 onStartFocus={() => setFocus(true)}
+                typewriter={typewriter}
+                onTypewriterChange={changeTypewriter}
                 timer={timer}
                 tags={activeTags}
                 allTags={tagIndex.all}
@@ -150,6 +161,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             onContentChange={(html) => ws.setContent(active.id, html)}
             focusMode={focus}
             dimOthers={dimOthers}
+            typewriter={typewriter}
             onWordCount={setWords}
             onTagClick={showTag}
             notes={noteRefs}
