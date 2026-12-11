@@ -104,6 +104,10 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 /* Comments */
 .editor-prose [data-comment-id]:not([data-resolved]) { background: rgba(245, 158, 11, 0.25); border-bottom: 2px solid rgba(245, 158, 11, 0.8); cursor: pointer; }
 
+/* Find and replace */
+.editor-prose .find-match { background: rgba(250, 204, 21, 0.45); border-radius: 2px; }
+.editor-prose .find-match-current { background: rgba(249, 115, 22, 0.6); outline: 1px solid rgba(234, 88, 12, 0.9); }
+
 /* Focus mode: everything except the paragraph you are in fades back. */
 .editor-prose > * { transition: opacity 0.2s; }
 .focus-dim .editor-prose > *:not(.is-active-block) { opacity: 0.3; }

@@ -23,6 +23,7 @@ import { NoteLink } from "@/lib/editor/noteLinkExtension";
 import { Footnote } from "@/lib/editor/footnoteExtension";
 import { Comment } from "@/lib/editor/commentExtension";
 import { DashShortcuts } from "@/lib/editor/dashExtension";
+import { FindReplace } from "@/lib/editor/findExtension";
 import { NoteImage } from "@/lib/editor/noteImageExtension";
 import { collectPictures, imageFilesFrom, insertImages } from "@/lib/editor/imageNodes";
 import { getImageService } from "@/lib/images/service";
@@ -36,6 +37,7 @@ import { NoteLinkPicker } from "./NoteLinkPicker";
 import { FootnotePanel } from "./FootnotePanel";
 import { FootnoteList } from "./FootnoteList";
 import { CommentsPanel } from "./CommentsPanel";
+import { FindBar } from "./FindBar";
 import { uid } from "@/lib/utils";
 import { Toolbar } from "./Toolbar";
 import { countWords } from "@/lib/editor/wordCount";
@@ -82,9 +84,13 @@ interface EditorProps {
   typewriter?: boolean;
   /** Called when a tag under the title is clicked. */
   onTagClick?: (tag: string) => void;
+  /** Find and replace: whether the bar is open, how to close it, and a number that changes when Find is asked for again. */
+  findOpen?: boolean;
+  findSignal?: number;
+  onFindClose?: () => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -147,6 +153,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Footnote,
       Comment,
       DashShortcuts,
+      FindReplace,
       NoteLinkSuggestion.configure({
         onChange: (state) => {
           setSuggest(state);
@@ -308,6 +315,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
 
   return (
     <main className={cn("flex min-h-0 flex-1 flex-col", focusMode && dimOthers && "focus-dim")}>
+      {findOpen && editor && !focusMode && <FindBar editor={editor} focusSignal={findSignal} onClose={() => onFindClose?.()} />}
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} className="h-full overflow-y-auto" style={{
             "--zoom": view.zoom / 100,

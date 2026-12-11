@@ -30,6 +30,8 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [words, setWords] = useState(0);
   const [typewriter, setTypewriter] = useState(false);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findSignal, setFindSignal] = useState(0);
   const timer = useTimer();
   const picturesWaiting = useImageUploads();
 
@@ -104,6 +106,27 @@ export function AppShell({ user }: { user: UserInfo }) {
     if (active) ws.setContent(active.id, updateSettings(active.content, { goal: next }));
   };
 
+  // Find and replace belongs to the note that is open: it closes when another note is opened, and in focus mode.
+  const activeId = active?.id ?? null;
+  useEffect(() => { setFindOpen(false); }, [activeId, focus]);
+  const openFind = useCallback(() => {
+    setFindOpen(true);
+    setFindSignal((n) => n + 1);
+  }, []);
+
+  // Ctrl/⌘ + F opens Find in the note (instead of the browser's own find) while a note is open.
+  useEffect(() => {
+    if (!activeId || focus) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        openFind();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeId, focus, openFind]);
+
   // Focus mode only makes sense with a note open.
   useEffect(() => {
     if (!active) setFocus(false);
@@ -147,6 +170,8 @@ export function AppShell({ user }: { user: UserInfo }) {
                 tags={activeTags}
                 allTags={tagIndex.all}
                 onTagsChange={changeTags}
+                findOpen={findOpen}
+                onFind={() => (findOpen ? setFindOpen(false) : openFind())}
               />
             }
           />
@@ -167,6 +192,9 @@ export function AppShell({ user }: { user: UserInfo }) {
             typewriter={typewriter}
             onWordCount={setWords}
             onTagClick={showTag}
+            findOpen={findOpen}
+            findSignal={findSignal}
+            onFindClose={() => setFindOpen(false)}
             notes={noteRefs}
             currentId={canonicalId(active)}
             onOpenNote={(linkId) => {

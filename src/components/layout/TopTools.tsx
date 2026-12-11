@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Focus, Tag, Target, Timer } from "lucide-react";
+import { Focus, Search, Tag, Target, Timer } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { FocusPanel } from "@/components/tools/FocusPanel";
 import { GoalPanel } from "@/components/tools/GoalPanel";
@@ -9,6 +9,7 @@ import { TimerPanel } from "@/components/tools/TimerPanel";
 import type { TagCount } from "@/lib/tags";
 import type { TimerApi } from "@/hooks/useTimer";
 import { formatClock } from "@/lib/timer";
+import { useModKey } from "@/hooks/useModKey";
 import { cn } from "@/lib/utils";
 
 type Tool = "goal" | "tags" | "focus" | "timer";
@@ -27,10 +28,14 @@ interface TopToolsProps {
   tags: string[];
   allTags: TagCount[];
   onTagsChange: (tags: string[]) => void;
+  /** Find and replace in the open note. */
+  findOpen: boolean;
+  onFind: () => void;
 }
 
-/** The goal, focus and timer buttons in the top bar. Each opens a small panel underneath. */
-export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange, onStartFocus, typewriter, onTypewriterChange, timer, tags, allTags, onTagsChange }: TopToolsProps) {
+/** The find, tags, goal, focus and timer buttons in the top bar. Each opens a small panel underneath. */
+export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange, onStartFocus, typewriter, onTypewriterChange, timer, tags, allTags, onTagsChange, findOpen, onFind }: TopToolsProps) {
+  const mod = useModKey();
   const [open, setOpen] = useState<Tool | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -54,6 +59,7 @@ export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange,
 
   return (
     <div ref={rootRef} className="flex items-center">
+      <IconButton icon={Search} label="Find and replace" shortcut={`${mod}+F`} active={findOpen} disabled={!hasNote} onClick={onFind} />
       <IconButton icon={Tag} label="Tags" active={open === "tags"} onClick={() => toggle("tags")} />
       <IconButton icon={Target} label="Writing goal" active={open === "goal"} onClick={() => toggle("goal")} />
       <IconButton icon={Focus} label="Focus mode" active={open === "focus"} onClick={() => toggle("focus")} />
