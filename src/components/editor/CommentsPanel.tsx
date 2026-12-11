@@ -96,7 +96,14 @@ export function CommentsPanel({ editor, activeId, onActive }: CommentsPanelProps
   const [draft, setDraft] = useState("");
   const [showResolved, setShowResolved] = useState(false);
 
-  const open = comments.filter((c) => !c.resolved);
+  // When the panel opens with words already selected, the cursor goes straight into the comment box.
+  // Only on opening: selecting words later, with the panel already open, must not pull the cursor out of the text.
+  const newCommentBox = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    newCommentBox.current?.focus({ preventScroll: true });
+  }, []);
+
+  const open =comments.filter((c) => !c.resolved);
   const resolved = comments.filter((c) => c.resolved);
 
   const add = () => {
@@ -119,6 +126,7 @@ export function CommentsPanel({ editor, activeId, onActive }: CommentsPanelProps
         <div className="space-y-1.5 rounded-lg bg-hover p-2.5">
           <p className="border-l-2 border-amber-500 pl-2 text-xs text-muted">{shorten(quote)}</p>
           <textarea
+            ref={newCommentBox}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             maxLength={MAX_COMMENT_LENGTH}

@@ -22,6 +22,7 @@ import { FontSize } from "@/lib/editor/fontSizeExtension";
 import { NoteLink } from "@/lib/editor/noteLinkExtension";
 import { Footnote } from "@/lib/editor/footnoteExtension";
 import { Comment } from "@/lib/editor/commentExtension";
+import { DashShortcuts } from "@/lib/editor/dashExtension";
 import { NoteImage } from "@/lib/editor/noteImageExtension";
 import { collectPictures, imageFilesFrom, insertImages } from "@/lib/editor/imageNodes";
 import { getImageService } from "@/lib/images/service";
@@ -145,6 +146,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       NoteImage,
       Footnote,
       Comment,
+      DashShortcuts,
       NoteLinkSuggestion.configure({
         onChange: (state) => {
           setSuggest(state);
