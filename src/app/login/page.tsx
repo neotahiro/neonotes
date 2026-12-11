@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="mt-5 text-xs text-muted">Your notes live in your own Google Drive.</p>
 
         {error && (
-          <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="mt-4 text-sm text-danger">
             {messages[error] ?? "Sign-in didn’t work. Please try again."}
           </p>
         )}

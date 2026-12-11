@@ -21,7 +21,7 @@ const ALIGNS: { value: ImageAlign; label: string; icon: typeof AlignLeft }[] = [
 ];
 
 const barButton = "flex h-7 shrink-0 items-center justify-center rounded-md px-2 text-xs transition-colors hover:bg-hover";
-const field = "h-8 w-full rounded-md border border-line bg-paper px-2.5 text-sm outline-none focus-visible:border-accent";
+const field = "h-8 w-full rounded-md border border-line-strong bg-paper px-2.5 text-sm outline-none focus-visible:border-accent";
 
 /** How a picture looks and behaves inside a note. */
 export function NoteImageView({ node, selected, updateAttributes, deleteNode }: NodeViewProps) {
@@ -78,7 +78,7 @@ export function NoteImageView({ node, selected, updateAttributes, deleteNode }: 
             <button type="button" title="View full screen" aria-label="View full screen" onClick={() => id && open(id)} className={cn(barButton, "w-7 px-0 text-muted hover:text-ink")}>
               <Maximize2 className="h-4 w-4" strokeWidth={1.75} />
             </button>
-            <button type="button" title="Remove picture" aria-label="Remove picture" onClick={deleteNode} className={cn(barButton, "w-7 px-0 text-muted hover:text-red-600")}>
+            <button type="button" title="Remove picture" aria-label="Remove picture" onClick={deleteNode} className={cn(barButton, "w-7 px-0 text-muted hover:text-danger")}>
               <Trash2 className="h-4 w-4" strokeWidth={1.75} />
             </button>
           </div>

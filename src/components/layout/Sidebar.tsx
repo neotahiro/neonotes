@@ -217,7 +217,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
         </div>
 
         <div className="px-3 pb-2">
-          <label className="flex h-8 items-center gap-2 rounded-md border border-line bg-paper px-2 text-muted focus-within:border-accent">
+          <label className="flex h-8 items-center gap-2 rounded-md border border-line-strong bg-paper px-2 text-muted focus-within:border-accent">
             <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <input
               value={query}

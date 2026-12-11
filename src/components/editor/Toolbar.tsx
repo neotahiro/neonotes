@@ -187,7 +187,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
           <button type="button" className={tableButton} onClick={() => chain().toggleHeaderRow().run()}>Header row</button>
           <button type="button" className={tableButton} onClick={() => chain().deleteRow().run()}>Delete row</button>
           <button type="button" className={tableButton} onClick={() => chain().deleteColumn().run()}>Delete column</button>
-          <button type="button" className={`${tableButton} text-red-600 dark:text-red-400`} onClick={() => chain().deleteTable().run()}>Delete table</button>
+          <button type="button" className={`${tableButton} text-danger`} onClick={() => chain().deleteTable().run()}>Delete table</button>
         </div>
       )}
       {extra?.panel && (
@@ -226,7 +226,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
                 placeholder="Paste or type a web address"
                 aria-label="Link address"
                 aria-invalid={!!linkError}
-                className="h-8 min-w-0 flex-1 basis-56 rounded-md border border-line bg-paper px-2.5 text-sm outline-none placeholder:text-muted focus:border-accent"
+                className="h-8 min-w-0 flex-1 basis-56 rounded-md border border-line-strong bg-paper px-2.5 text-sm outline-none placeholder:text-muted focus:border-accent"
               />
               <button type="submit" className="h-8 rounded-md bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90">
                 Apply
@@ -248,7 +248,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
               </button>
             </div>
           )}
-          {linkError && <p role="alert" className="mt-1.5 text-xs text-red-600 dark:text-red-400">{linkError}</p>}
+          {linkError && <p role="alert" className="mt-1.5 text-xs text-danger">{linkError}</p>}
         </div>
       )}
       <div

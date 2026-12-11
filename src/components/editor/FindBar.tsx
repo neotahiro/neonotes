@@ -7,7 +7,7 @@ import { clearFind, closeFind, findKey, replaceAll, replaceCurrent, setFind, ste
 import { cn } from "@/lib/utils";
 
 const field =
-  "h-8 min-w-0 flex-1 rounded-md border border-line bg-paper px-2 text-sm outline-none placeholder:text-muted focus-visible:border-accent";
+  "h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-paper px-2 text-sm outline-none placeholder:text-muted focus-visible:border-accent";
 const iconButton = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink disabled:opacity-35 disabled:hover:bg-transparent";
 const textButton = "h-8 shrink-0 rounded-md px-2.5 text-xs font-medium transition-colors disabled:opacity-35";
 

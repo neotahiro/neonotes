@@ -84,9 +84,9 @@ export function TagsPanel({ hasNote, tags, allTags, onChange }: TagsPanelProps) 
             }}
             placeholder="Add a tag, then press Enter"
             aria-label="New tag"
-            className="h-9 w-full rounded-md border border-line bg-paper px-2.5 text-sm outline-none focus-visible:border-accent"
+            className="h-9 w-full rounded-md border border-line-strong bg-paper px-2.5 text-sm outline-none focus-visible:border-accent"
           />
-          {problem && <p className="text-xs text-red-600 dark:text-red-400" role="alert">{problem}</p>}
+          {problem && <p className="text-xs text-danger" role="alert">{problem}</p>}
         </div>
       )}
 

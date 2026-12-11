@@ -46,7 +46,7 @@ export function ProfileMenu({ user }: { user: UserInfo }) {
             role="status"
             className={cn(
               "px-2 py-1.5 text-xs",
-              drive === "connected" ? "text-accent" : drive === "reauth" || drive === "error" ? "text-red-600 dark:text-red-400" : "text-muted",
+              drive === "connected" ? "text-accent" : drive === "reauth" || drive === "error" ? "text-danger" : "text-muted",
             )}
           >
             {driveText[drive]}

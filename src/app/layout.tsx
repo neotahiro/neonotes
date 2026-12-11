@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0B1220", interactiveWidget: "resizes-content" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#faf6ef" }, { media: "(prefers-color-scheme: dark)", color: "#1c1916" }], interactiveWidget: "resizes-content" };
 
 // Runs before paint so the saved theme never flashes.
 const themeScript = `try{var t=localStorage.getItem('noenotes-theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}`;

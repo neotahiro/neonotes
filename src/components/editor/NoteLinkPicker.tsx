@@ -39,7 +39,7 @@ export function NoteLinkPicker({ editor, notes, currentId, onDone }: NoteLinkPic
         }}
         placeholder="Search your notes"
         aria-label="Search notes to link to"
-        className="h-9 w-full rounded-md border border-line bg-paper px-2.5 text-sm outline-none focus-visible:border-accent"
+        className="h-9 w-full rounded-md border border-line-strong bg-paper px-2.5 text-sm outline-none focus-visible:border-accent"
       />
       <div className="max-h-48 overflow-y-auto">
         <NoteResults items={items} onPick={pick} />

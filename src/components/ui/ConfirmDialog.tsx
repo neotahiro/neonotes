@@ -50,7 +50,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Delete", o
           <button
             type="button"
             onClick={onConfirm}
-            className="rounded-md bg-red-600 px-3.5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            className="rounded-md bg-danger px-3.5 py-2 text-sm font-medium text-on-danger transition-opacity hover:opacity-90"
           >
             {confirmLabel}
           </button>

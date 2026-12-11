@@ -74,7 +74,7 @@ export function TrashDialog({ open, onClose, onRestored }: TrashDialogProps) {
                 {sure ? (
                   <div className="flex shrink-0 items-center gap-1 text-sm">
                     <span className="text-muted">Delete for good?</span>
-                    <button type="button" disabled={working} onClick={() => { setConfirming(null); void trash.remove(item.id); }} className="h-8 rounded-md px-2.5 text-red-600 transition-colors hover:bg-hover dark:text-red-400">Yes</button>
+                    <button type="button" disabled={working} onClick={() => { setConfirming(null); void trash.remove(item.id); }} className="h-8 rounded-md px-2.5 text-danger transition-colors hover:bg-hover">Yes</button>
                     <button type="button" onClick={() => setConfirming(null)} className="h-8 rounded-md px-2.5 transition-colors hover:bg-hover">No</button>
                   </div>
                 ) : (
@@ -83,7 +83,7 @@ export function TrashDialog({ open, onClose, onRestored }: TrashDialogProps) {
                       <Undo2 className="h-4 w-4" strokeWidth={1.75} />
                       Restore
                     </button>
-                    <button type="button" disabled={busy !== null} onClick={() => setConfirming(item.id)} aria-label={`Delete ${item.name || "Untitled"} for good`} title="Delete for good" className={cn(action, "px-2 text-muted hover:text-red-600")}>
+                    <button type="button" disabled={busy !== null} onClick={() => setConfirming(item.id)} aria-label={`Delete ${item.name || "Untitled"} for good`} title="Delete for good" className={cn(action, "px-2 text-muted hover:text-danger")}>
                       <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                     </button>
                   </div>
@@ -98,11 +98,11 @@ export function TrashDialog({ open, onClose, onRestored }: TrashDialogProps) {
             {confirming === "all" ? (
               <>
                 <span className="text-muted">Delete everything in the trash for good?</span>
-                <button type="button" disabled={busy !== null} onClick={() => { setConfirming(null); void trash.empty(); }} className="h-8 rounded-md px-2.5 text-red-600 transition-colors hover:bg-hover dark:text-red-400">Yes, empty it</button>
+                <button type="button" disabled={busy !== null} onClick={() => { setConfirming(null); void trash.empty(); }} className="h-8 rounded-md px-2.5 text-danger transition-colors hover:bg-hover">Yes, empty it</button>
                 <button type="button" onClick={() => setConfirming(null)} className="h-8 rounded-md px-2.5 transition-colors hover:bg-hover">Cancel</button>
               </>
             ) : (
-              <button type="button" disabled={busy !== null} onClick={() => setConfirming("all")} className="h-8 rounded-md px-2.5 text-muted transition-colors hover:bg-hover hover:text-red-600">Empty trash</button>
+              <button type="button" disabled={busy !== null} onClick={() => setConfirming("all")} className="h-8 rounded-md px-2.5 text-muted transition-colors hover:bg-hover hover:text-danger">Empty trash</button>
             )}
           </div>
         )}

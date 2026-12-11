@@ -85,7 +85,7 @@ export function TreeRow(p: TreeRowProps) {
       {...dnd}
       className={cn(
         "group relative flex h-8 select-none items-center gap-1 rounded-md pr-1 text-sm transition-colors [-webkit-touch-callout:none]",
-        at === "inside" ? "bg-accent-soft ring-1 ring-accent" : active ? "bg-accent-soft text-ink" : "text-ink hover:bg-hover",
+        at === "inside" ? "bg-accent-soft ring-1 ring-accent" : active ? "bg-raised font-semibold text-ink shadow-[inset_3px_0_0_var(--accent)]" : "text-ink hover:bg-hover",
         drag.draggingId === node.id && "opacity-40",
       )}
       style={{ paddingLeft: indent }}
@@ -118,7 +118,7 @@ export function TreeRow(p: TreeRowProps) {
             if (e.key === "Enter") p.onCommitRename(node.id, draft, true);
             if (e.key === "Escape") p.onCancelRename();
           }}
-          className="min-w-0 flex-1 rounded border border-line bg-paper px-1.5 py-0.5 text-sm outline-none focus:border-accent"
+          className="min-w-0 flex-1 rounded border border-line-strong bg-paper px-1.5 py-0.5 text-sm outline-none focus:border-accent"
         />
       ) : (
         <button
@@ -141,7 +141,7 @@ export function TreeRow(p: TreeRowProps) {
         <div
           className={cn(
             "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-r-md bg-gradient-to-l to-transparent pl-6 pr-1 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
-            active ? "from-accent-soft via-accent-soft" : "from-hover via-hover",
+            active ? "from-raised via-raised" : "from-hover via-hover",
             menu ? "opacity-100" : "opacity-0",
           )}
           data-no-drag

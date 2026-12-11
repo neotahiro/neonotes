@@ -36,8 +36,8 @@ const tone: Record<SaveStatus, string> = {
   saving: "hidden text-muted sm:inline",
   synced: "hidden text-muted sm:inline",
   offline: "text-muted",
-  reauth: "text-red-600 dark:text-red-400",
-  error: "text-red-600 dark:text-red-400",
+  reauth: "text-danger",
+  error: "text-danger",
 };
 
 export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, picturesWaiting = 0 }: TopBarProps) {

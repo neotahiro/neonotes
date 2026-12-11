@@ -61,7 +61,7 @@ export function GoalPanel({ hasNote, goal, words, onChange }: GoalPanelProps) {
           inputMode="numeric"
           placeholder="Your own number"
           aria-label="Word goal"
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-paper px-2.5 text-sm outline-none focus-visible:border-accent"
+          className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-paper px-2.5 text-sm outline-none focus-visible:border-accent"
         />
         <button
           type="submit"

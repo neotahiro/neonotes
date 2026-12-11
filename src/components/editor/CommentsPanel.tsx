@@ -26,7 +26,7 @@ function Card({ editor, comment, active }: { editor: Editor; comment: CommentInf
 
   return (
     <div ref={ref} className={cn("rounded-lg border p-2.5", active ? "border-accent" : "border-line", comment.resolved && "opacity-70")}>
-      <button type="button" onClick={jump} className="mb-1.5 block w-full border-l-2 border-amber-500 pl-2 text-left text-xs text-muted hover:text-ink">
+      <button type="button" onClick={jump} className="mb-1.5 block w-full border-l-2 border-comment-edge pl-2 text-left text-xs text-muted hover:text-ink">
         {shorten(comment.quote)}
       </button>
       {editing ? (
@@ -38,7 +38,7 @@ function Card({ editor, comment, active }: { editor: Editor; comment: CommentInf
             maxLength={MAX_COMMENT_LENGTH}
             rows={3}
             aria-label="Comment text"
-            className="w-full resize-y rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus-visible:border-accent"
+            className="w-full resize-y rounded-md border border-line-strong bg-paper px-2 py-1.5 text-sm outline-none focus-visible:border-accent"
           />
           <div className="flex justify-end gap-1">
             <button type="button" className={small} onClick={() => { setDraft(comment.text); setEditing(false); }}>Cancel</button>
@@ -63,7 +63,7 @@ function Card({ editor, comment, active }: { editor: Editor; comment: CommentInf
               {comment.resolved ? "Reopen" : "Resolve"}
             </button>
             <button type="button" className={small} onClick={() => { setDraft(comment.text); setEditing(true); }}>Edit</button>
-            <button type="button" className={cn(small, "hover:text-red-600")} onClick={() => deleteComment(editor, comment.id)}>Delete</button>
+            <button type="button" className={cn(small, "hover:text-danger")} onClick={() => deleteComment(editor, comment.id)}>Delete</button>
           </div>
         </div>
       )}
@@ -124,7 +124,7 @@ export function CommentsPanel({ editor, activeId, onActive }: CommentsPanelProps
 
       {quote ? (
         <div className="space-y-1.5 rounded-lg bg-hover p-2.5">
-          <p className="border-l-2 border-amber-500 pl-2 text-xs text-muted">{shorten(quote)}</p>
+          <p className="border-l-2 border-comment-edge pl-2 text-xs text-muted">{shorten(quote)}</p>
           <textarea
             ref={newCommentBox}
             value={draft}
@@ -133,7 +133,7 @@ export function CommentsPanel({ editor, activeId, onActive }: CommentsPanelProps
             rows={2}
             placeholder="Write a comment"
             aria-label="New comment"
-            className="w-full resize-y rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus-visible:border-accent"
+            className="w-full resize-y rounded-md border border-line-strong bg-paper px-2 py-1.5 text-sm outline-none focus-visible:border-accent"
           />
           <div className="flex justify-end">
             <button

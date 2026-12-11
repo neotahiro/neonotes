@@ -2,31 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colours. Warm paper neutrals and one calm teal. Each theme picks its own accent: it is tuned to read well on that theme, not flipped from the other.
+   The checks in tests/palette.test.ts read these values, so a change that breaks contrast fails the tests. */
 :root {
-  --paper: #f6f7f9;
-  --sidebar: #edeff3;
-  --ink: #1d2530;
-  --muted: #667284;
-  --line: #dde1e8;
-  --hover: #e2e6ed;
-  --accent: #0e7490; /* the icon's cyan, deepened so text stays readable on light paper */
-  --accent-soft: #dcf1f6;
+  --paper: #faf6ef;
+  --sidebar: #f1ebe0;
+  --raised: #fffdf9;        /* the current note's row, and anything lifted off the page */
+  --ink: #2b2622;
+  --muted: #665c52;
+  --line: #e3dacb;          /* dividers */
+  --line-strong: #8f8475;   /* edges of text boxes and other controls (needs 3:1) */
+  --hover: #e3d9c8;
+  --accent: #2a6a65;
+  --accent-soft: #dde2dc;   /* the accent at 14% over the page, as a solid colour */
+  --sel: rgba(42, 106, 101, 0.14); /* selected text */
+  --danger: #a4392f;
+  --on-danger: #ffffff;
+  --find: rgba(192, 98, 58, 0.28);
+  --find-current: rgba(192, 98, 58, 0.45);
+  --find-edge: rgba(160, 76, 40, 0.9);
+  --comment: rgba(217, 162, 27, 0.35);
+  --comment-edge: rgba(190, 140, 20, 0.9);
 }
 .dark {
-  --paper: #14181d;
-  --sidebar: #0f1317;
-  --ink: #dde2e8;
-  --muted: #8a94a2;
-  --line: #262d36;
-  --hover: #1d242c;
-  --accent: #22d3ee; /* the icon's cyan */
-  --accent-soft: #0f2a33;
+  --paper: #1c1916;
+  --sidebar: #24201c;
+  --raised: #34302a;
+  --ink: #ebe4d9;
+  --muted: #b8ad9e;
+  --line: #3a342d;
+  --line-strong: #7d7365;
+  --hover: #443e36;
+  --accent: #7cc0b7;
+  --accent-soft: #2f3a36;   /* the accent at 20% over the page */
+  --sel: rgba(124, 192, 183, 0.2);
+  --danger: #e08a7e;
+  --on-danger: #2a1512;
+  --find: rgba(210, 122, 82, 0.35);
+  --find-current: rgba(210, 122, 82, 0.55);
+  --find-edge: rgba(230, 150, 110, 0.9);
+  --comment: rgba(217, 162, 27, 0.35);
+  --comment-edge: rgba(217, 162, 27, 0.9);
 }
 
 html, body { height: 100%; }
 body { @apply bg-paper font-sans text-ink antialiased; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-::selection { background: var(--accent-soft); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper); } /* the paper-coloured halo keeps the ring clear on tinted rows */
+::selection { background: var(--sel); }
 
 /* Writing surface */
 .editor-prose {
@@ -58,7 +80,7 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .editor-prose th { background: var(--hover); font-weight: 600; text-align: left; }
 .editor-prose td > * + *, .editor-prose th > * + * { margin-top: 0.5em; }
 .editor-prose td > p, .editor-prose th > p { margin: 0; }
-.editor-prose .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--accent-soft); pointer-events: none; }
+.editor-prose .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--sel); pointer-events: none; }
 
 /* Pictures */
 .editor-prose { --bleed: 1.25rem; }
@@ -89,9 +111,9 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .editor-prose ul[data-type="taskList"] > li[data-checked="true"] > div { color: var(--muted); text-decoration: line-through; }
 
 /* Links to other notes */
-.editor-prose .note-link { color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 0 0.3em; cursor: pointer; white-space: nowrap; }
+.editor-prose .note-link { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: 4px; padding: 0 0.15em; cursor: pointer; white-space: nowrap; }
 .editor-prose .note-link::before { content: "↗ "; font-size: 0.85em; opacity: 0.8; }
-.editor-prose .note-link[data-missing] { color: var(--muted); background: transparent; text-decoration: line-through; cursor: default; }
+.editor-prose .note-link[data-missing] { color: var(--muted); text-decoration: line-through; cursor: default; }
 .editor-prose .note-link.ProseMirror-selectednode { outline: 2px solid var(--accent); }
 
 /* Footnotes: numbered automatically by their place in the note */
@@ -102,11 +124,11 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .footnote-list { font-size: calc(0.9rem * var(--zoom, 1)); line-height: 1.5; }
 
 /* Comments */
-.editor-prose [data-comment-id]:not([data-resolved]) { background: rgba(245, 158, 11, 0.25); border-bottom: 2px solid rgba(245, 158, 11, 0.8); cursor: pointer; }
+.editor-prose [data-comment-id]:not([data-resolved]) { background: var(--comment); border-bottom: 2px solid var(--comment-edge); cursor: pointer; }
 
 /* Find and replace */
-.editor-prose .find-match { background: rgba(250, 204, 21, 0.45); border-radius: 2px; }
-.editor-prose .find-match-current { background: rgba(249, 115, 22, 0.6); outline: 1px solid rgba(234, 88, 12, 0.9); }
+.editor-prose .find-match { background: var(--find); border-radius: 2px; }
+.editor-prose .find-match-current { background: var(--find-current); outline: 1px solid var(--find-edge); }
 
 /* Focus mode: everything except the paragraph you are in fades back. */
 .editor-prose > * { transition: opacity 0.2s; }

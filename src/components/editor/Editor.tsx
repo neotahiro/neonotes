@@ -59,7 +59,7 @@ const WIDTH_CLASS: Record<PageWidth, string> = {
 const WIDTH_LABEL: Record<PageWidth, string> = { narrow: "Narrow", wide: "Wide", full: "Full width" };
 
 const selectClass =
-  "h-6 rounded border border-line bg-paper px-1 text-xs text-ink outline-none focus-visible:border-accent";
+  "h-6 rounded border border-line-strong bg-paper px-1 text-xs text-ink outline-none focus-visible:border-accent";
 
 interface EditorProps {
   /** Each time this number changes, the cursor moves into the text. */

@@ -37,13 +37,13 @@ export function FootnotePanel({ editor, id, onDone }: FootnotePanelProps) {
         rows={3}
         placeholder="Write the footnote here"
         aria-label="Footnote text"
-        className="w-full resize-y rounded-md border border-line bg-paper px-2.5 py-2 text-sm outline-none focus-visible:border-accent"
+        className="w-full resize-y rounded-md border border-line-strong bg-paper px-2.5 py-2 text-sm outline-none focus-visible:border-accent"
       />
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => { setFootnoteText(editor, id, null); onDone(); }}
-          className="h-8 rounded-md px-2.5 text-xs text-red-600 transition-colors hover:bg-hover dark:text-red-400"
+          className="h-8 rounded-md px-2.5 text-xs text-danger transition-colors hover:bg-hover"
         >
           Delete footnote
         </button>
