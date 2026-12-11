@@ -202,21 +202,27 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
             <Logo size={24} decorative className="shrink-0 ring-1 ring-line" />
             <span className="truncate font-serif text-lg font-semibold tracking-tight">NeoNotes</span>
           </div>
-          <div className="flex items-center">
-            <IconButton
-              icon={FilePlus}
-              label={target ? `New document in ${target.name}` : "New document"}
-              onClick={() => createHere("doc")}
-            />
-            <IconButton
-              icon={FolderPlus}
-              label={target ? `New folder in ${target.name}` : "New folder"}
-              onClick={() => createHere("folder")}
-            />
-          </div>
+          <IconButton
+            icon={FolderPlus}
+            label={target ? `New folder in ${target.name}` : "New folder"}
+            onClick={() => createHere("folder")}
+          />
         </div>
 
         <div className="px-3 pb-2">
+          <button
+            type="button"
+            onClick={() => createHere("doc")}
+            title={target ? `New note in ${target.name}` : "New note"}
+            className="flex h-9 w-full items-center gap-2 rounded-lg border border-line bg-raised px-3 text-sm font-medium text-ink transition-colors hover:bg-hover"
+          >
+            <FilePlus className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
+            <span className="shrink-0">New note</span>
+            {target && <span className="min-w-0 truncate text-xs font-normal text-muted">in {target.name}</span>}
+          </button>
+        </div>
+
+        <div className="px-3 pb-3">
           <label className="flex h-8 items-center gap-2 rounded-md border border-line-strong bg-paper px-2 text-muted focus-within:border-accent">
             <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} />
             <input
@@ -244,7 +250,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
                 </div>
               )}
               {results.length ? (
-                results.map((n) => flatRow(n, folderName(n)))
+                <div className="flex flex-col gap-0.5">{results.map((n) => flatRow(n, folderName(n)))}</div>
               ) : (
                 <p className="px-2 py-3 text-sm text-muted">
                   {q ? `No documents match “${query}”.` : "No notes have this tag."}
@@ -255,15 +261,15 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
             <>
               <TagList tags={tagIndex.all} active={tagFilter} onPick={onTagFilter} />
               {favorites.length > 0 && (
-                <section className="mb-3">
-                  <h2 className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted">
-                    <Star className="h-3 w-3" /> Favorites
+                <section className="mb-4">
+                  <h2 className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <Star className="h-3 w-3" strokeWidth={2} /> Favorites
                   </h2>
-                  {favorites.map((n) => flatRow(n))}
+                  <div className="flex flex-col gap-0.5">{favorites.map((n) => flatRow(n))}</div>
                 </section>
               )}
               <section>
-                <div className="flex items-center gap-1 text-xs font-medium text-muted">
+                <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                   <h2 className="min-w-0 flex-1">
                     <button
                       type="button"
@@ -276,7 +282,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
                       )}
                     >
                       Documents
-                      {target && <span className="min-w-0 truncate font-normal">· adding to {target.name}</span>}
+                      {target && <span className="min-w-0 truncate font-normal normal-case tracking-normal">· adding to {target.name}</span>}
                     </button>
                   </h2>
                   {ws.nodes.some((n) => n.parentId === null) && (
@@ -300,7 +306,12 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
                   editingId={editingId}
                 />
                 {ws.nodes.length === 0 && (
-                  <p className="px-2 py-3 text-sm text-muted">Nothing here yet. Create a document to begin.</p>
+                  <div className="px-2 py-4 text-center">
+                    <p className="text-sm text-muted">No notes yet.</p>
+                    <button type="button" onClick={() => createHere("doc")} className="mt-1 text-sm text-accent underline underline-offset-2 hover:opacity-80">
+                      Write your first note
+                    </button>
+                  </div>
                 )}
               </section>
             </>

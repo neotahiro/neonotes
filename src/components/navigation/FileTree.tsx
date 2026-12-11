@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { byDisplayOrder } from "@/lib/tree";
 import type { WorkspaceNode } from "@/lib/types";
 import { TreeRow, type TreeActions } from "./TreeRow";
@@ -21,7 +22,7 @@ export function FileTree({ nodes, parentId, depth = 0, ...rest }: FileTreeProps)
         type="button"
         onClick={() => rest.onAddDoc(parentId)}
         style={{ paddingLeft: 6 + depth * 14 + 20 }}
-        className="flex h-8 w-full items-center rounded-md text-left text-xs text-muted transition-colors hover:bg-hover hover:text-ink"
+        className="flex h-8 w-full items-center rounded-md text-left text-xs text-muted transition-colors hover:bg-hover hover:text-ink [@media(hover:none)]:h-10"
       >
         Empty · add a note
       </button>
@@ -29,7 +30,7 @@ export function FileTree({ nodes, parentId, depth = 0, ...rest }: FileTreeProps)
   }
 
   return (
-    <>
+    <div className={cn("flex flex-col gap-0.5", depth > 0 && "mt-0.5")}>
       {children.map((node) => {
         const open = rest.expanded.has(node.id);
         return (
@@ -48,6 +49,6 @@ export function FileTree({ nodes, parentId, depth = 0, ...rest }: FileTreeProps)
           </div>
         );
       })}
-    </>
+    </div>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FilePlus } from "lucide-react";
 import type { UserInfo } from "@/lib/types";
 import { useTheme } from "@/hooks/useTheme";
 import { useWorkspace } from "@/hooks/useWorkspace";
@@ -16,6 +15,7 @@ import { NoticeBar } from "./NoticeBar";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { TopTools } from "./TopTools";
+import { StartScreen } from "./StartScreen";
 
 const DIM_KEY = "noenotes-focus-dim";
 const TYPEWRITER_KEY = "noenotes-typewriter";
@@ -203,17 +203,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             }}
           />
         ) : (
-          <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-            <p className="font-serif text-xl">Nothing open</p>
-            <p className="max-w-xs text-sm text-muted">Pick a document from the sidebar, or start a new one.</p>
-            <button
-              type="button"
-              onClick={() => ws.create("doc", null)}
-              className="mt-1 inline-flex items-center gap-2 rounded-md bg-accent px-3.5 py-2 text-sm font-medium text-paper transition-opacity hover:opacity-90"
-            >
-              <FilePlus className="h-4 w-4" strokeWidth={1.75} /> New document
-            </button>
-          </main>
+          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} />
         )}
       </div>
       {focus && <FocusBar onExit={() => setFocus(false)} timer={timer} goal={goal} words={words} />}
