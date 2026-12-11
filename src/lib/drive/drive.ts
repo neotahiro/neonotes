@@ -5,9 +5,9 @@
 import type { CreateBody, RemoteFile, RemoteNode, RemoteResult, TrashItem, UpdateBody } from "@/lib/types";
 import { deletedTogether } from "@/lib/trash";
 
-const API = "https://www.googleapis.com/drive/v3";
-const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
-const FOLDER_MIME = "application/vnd.google-apps.folder";
+export const API = "https://www.googleapis.com/drive/v3";
+export const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
+export const FOLDER_MIME = "application/vnd.google-apps.folder";
 const DOC_MIME = "text/html";
 
 export const ROOT_FOLDER_NAME = "Noenotes";
@@ -16,6 +16,13 @@ export const ROOT_FOLDER_NAME = "Noenotes";
 export class ConflictError extends Error {
   constructor() {
     super("conflict");
+  }
+}
+
+/** The request itself was wrong, such as a file that isn't a picture. */
+export class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
   }
 }
 
@@ -32,7 +39,7 @@ export class DriveError extends Error {
   }
 }
 
-async function send(token: string, url: string, init: RequestInit = {}): Promise<Response> {
+export async function send(token: string, url: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(url, {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },

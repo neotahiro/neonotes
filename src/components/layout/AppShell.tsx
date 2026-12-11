@@ -6,6 +6,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useWorkspace } from "@/hooks/useWorkspace";
 import { useTimer } from "@/hooks/useTimer";
 import { useTagIndex } from "@/hooks/useTagIndex";
+import { useImageUploads } from "@/hooks/useImageUploads";
 import { splitSettings, updateSettings } from "@/lib/editor/noteSettings";
 import { canonicalId, findNoteById, noteAliases } from "@/lib/noteIds";
 import { FocusBar } from "@/components/tools/FocusBar";
@@ -30,6 +31,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [typewriter, setTypewriter] = useState(false);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const timer = useTimer();
+  const picturesWaiting = useImageUploads();
 
   useEffect(() => {
     try {
@@ -129,6 +131,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             onRetry={ws.syncNow}
             theme={theme}
             onToggleTheme={toggle}
+            picturesWaiting={picturesWaiting}
             tools={
               <TopTools
                 hasNote={active !== null}

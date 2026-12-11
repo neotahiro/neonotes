@@ -1,6 +1,7 @@
 /* NeoNotes offline support.
  *
  * - The app's own files (scripts, styles, fonts, icons) are saved the first time they load and reused afterwards.
+ * - Pictures are saved the first time they are opened, so they show offline afterwards.
  * - The main page is fetched from the network first. If you are offline, or the network is very slow,
  *   the last saved copy opens instead. Your notes themselves live in the browser's own storage, not here.
  * - Drive and sign-in requests are never touched: they always go to the network.
@@ -9,8 +10,11 @@
 
 // If you change these names, change PAGES_CACHE in src/lib/offline.ts too.
 const PAGES = "neonotes-pages-v1";
+// If you change this name, change IMAGES_CACHE in src/lib/offline.ts too.
+const IMAGES = "neonotes-images-v1";
 const ASSETS = "neonotes-assets-v1";
 const MAX_ASSETS = 300;
+const MAX_IMAGES = 400;
 const NETWORK_WAIT_MS = 3500;
 
 const OFFLINE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -25,7 +29,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = [PAGES, ASSETS];
+      const keep = [PAGES, ASSETS, IMAGES];
       for (const key of await caches.keys()) {
         if (!keep.includes(key)) await caches.delete(key);
       }
@@ -43,6 +47,11 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // A picture never changes once saved (its address is its fingerprint), so it can be kept and reused.
+  if (url.pathname === "/api/drive/image" && url.searchParams.has("id")) {
+    event.respondWith(handleImage(request));
+    return;
+  }
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
@@ -92,6 +101,20 @@ async function handleAppFile(request) {
     await cache.put(request, response.clone());
     const keys = await cache.keys();
     for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ASSETS))) await cache.delete(old);
+  }
+  return response;
+}
+
+async function handleImage(request) {
+  const cache = await caches.open(IMAGES);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+
+  const response = await fetch(request);
+  if (response.ok && (response.headers.get("content-type") || "").startsWith("image/")) {
+    await cache.put(request, response.clone());
+    const keys = await cache.keys();
+    for (const old of keys.slice(0, Math.max(0, keys.length - MAX_IMAGES))) await cache.delete(old);
   }
   return response;
 }

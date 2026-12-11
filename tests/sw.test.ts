@@ -116,3 +116,52 @@ test("old caches are removed when a new worker takes over", async () => {
   await done;
   assert.deepEqual([...stores.keys()], ["neonotes-pages-v1"]);
 });
+
+// ---- pictures
+const picture = (type = "image/webp") => new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": type } });
+const PIC = "/api/drive/image?id=" + "a".repeat(32);
+
+test("a picture is saved when first opened and then shows without a connection", async () => {
+  const { fire, request, net, stores } = setup();
+  net.respond = () => picture();
+  const first = await fire(request(PIC))!;
+  assert.equal(first.status, 200);
+  const callsAfterFirst = net.calls;
+  net.online = false;
+  const again = await fire(request(PIC))!;
+  assert.deepEqual([...new Uint8Array(await again.arrayBuffer())], [1, 2, 3]);
+  assert.equal(net.calls, callsAfterFirst, "the second time needs no network");
+  assert.equal(stores.get("neonotes-images-v1")?.entries.size, 1);
+});
+
+test("a picture that wasn't saved and isn't reachable simply fails to load", async () => {
+  const { fire, request, net } = setup();
+  net.online = false;
+  await assert.rejects(fire(request(PIC))!);
+});
+
+test("errors and things that aren't pictures are never saved as pictures", async () => {
+  const { fire, request, net, stores } = setup();
+  net.respond = () => new Response('{"error":"Not found"}', { status: 404, headers: { "Content-Type": "application/json" } });
+  await fire(request(PIC))!;
+  net.respond = () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } });
+  await fire(request(PIC))!;
+  assert.equal(stores.get("neonotes-images-v1")?.entries.size ?? 0, 0);
+});
+
+test("only the picture address is handled; the rest of the API still goes straight to the network", () => {
+  const { fire, request } = setup();
+  assert.equal(fire(request("/api/drive/image")), undefined, "no id");
+  assert.equal(fire(request("/api/drive/files")), undefined);
+  assert.equal(fire({ ...request(PIC), method: "POST" }), undefined, "uploads are never intercepted");
+});
+
+test("the saved pictures survive an update of the worker", async () => {
+  const { listeners, stores } = setup();
+  stores.set("neonotes-images-v1", new FakeCache());
+  stores.set("neonotes-old-v0", new FakeCache());
+  let done: Promise<unknown> | undefined;
+  listeners.activate({ waitUntil: (p: Promise<unknown>) => (done = p) });
+  await done;
+  assert.deepEqual([...stores.keys()], ["neonotes-images-v1"]);
+});

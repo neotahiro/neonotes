@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { CreateBody, UpdateBody } from "@/lib/types";
 import { DriveAuthError, getDriveAccess } from "./access";
-import { ConflictError, DriveError, NotAllowedError, ensureRootFolder } from "./drive";
+import { BadRequestError, ConflictError, DriveError, NotAllowedError, ensureRootFolder } from "./drive";
 
 const noStore = { "Cache-Control": "no-store" };
 const MAX_CONTENT = 3_000_000; // characters; Vercel rejects request bodies over ~4.5 MB
@@ -39,6 +39,7 @@ export async function withDrive(
     if (err instanceof DriveAuthError) return json({ reason: err.reason }, 401);
     if (err instanceof ConflictError) return json({ conflict: true }, 409);
     if (err instanceof NotAllowedError) return json({ error: err.message }, 403);
+    if (err instanceof BadRequestError) return json({ error: err.message }, 400);
     if (err instanceof DriveError && err.status === 404) return json({ error: "Not found" }, 404);
     console.error("Drive route failed:", err);
     return json({ error: "Drive request failed" }, 502);

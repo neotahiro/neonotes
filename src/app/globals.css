@@ -60,6 +60,24 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .editor-prose td > p, .editor-prose th > p { margin: 0; }
 .editor-prose .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--accent-soft); pointer-events: none; }
 
+/* Pictures */
+.editor-prose { --bleed: 1.25rem; }
+@media (min-width: 640px) { .editor-prose { --bleed: 2rem; } }
+.editor-prose figure.note-image { display: flex; flex-direction: column; margin-block: 1.6em; }
+.editor-prose .note-image[data-align="left"] { align-items: flex-start; }
+.editor-prose .note-image[data-align="center"] { align-items: center; }
+.editor-prose .note-image[data-align="right"] { align-items: flex-end; }
+.editor-prose .note-image-box { position: relative; width: 100%; max-width: min(100%, calc(75vh * var(--ar, 1.5))); }
+.editor-prose .note-image[data-size="s"] .note-image-box { width: 50%; }
+.editor-prose .note-image[data-size="m"] .note-image-box { width: 80%; }
+.editor-prose .note-image[data-size="l"] .note-image-box { width: 100%; }
+.editor-prose .note-image[data-size="full"] { margin-inline: calc(var(--bleed) * -1); }
+@media (min-width: 640px) {
+  .editor-prose .note-image[data-size="s"] .note-image-box { width: 33%; }
+  .editor-prose .note-image[data-size="m"] .note-image-box { width: 60%; }
+}
+.editor-prose .note-image-caption { margin-top: 0.6em; text-align: center; font-size: 0.85em; font-style: italic; color: var(--muted); line-height: 1.5; }
+
 /* Checklists */
 .editor-prose ul[data-type="taskList"] { list-style: none; padding-left: 0.1em; }
 .editor-prose ul[data-type="taskList"] ul[data-type="taskList"] { padding-left: 1.4em; }

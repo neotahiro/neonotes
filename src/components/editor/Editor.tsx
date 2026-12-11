@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Asterisk, FileSymlink, MessageSquarePlus } from "lucide-react";
+import { Asterisk, FileSymlink, ImagePlus, Loader2, MessageSquarePlus } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -22,6 +22,11 @@ import { FontSize } from "@/lib/editor/fontSizeExtension";
 import { NoteLink } from "@/lib/editor/noteLinkExtension";
 import { Footnote } from "@/lib/editor/footnoteExtension";
 import { Comment } from "@/lib/editor/commentExtension";
+import { NoteImage } from "@/lib/editor/noteImageExtension";
+import { collectPictures, imageFilesFrom, insertImages } from "@/lib/editor/imageNodes";
+import { getImageService } from "@/lib/images/service";
+import { ImageViewerContext } from "./imageViewer";
+import { ImageLightbox } from "./ImageLightbox";
 import { NoteLinkSuggestion, type NoteLinkSuggestState } from "@/lib/editor/noteLinkSuggestion";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
 import { NoteLinkMenu } from "./NoteLinkMenu";
@@ -104,6 +109,15 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const [suggest, setSuggest] = useState<NoteLinkSuggestState | null>(null);
   const [suggestDismissed, setSuggestDismissed] = useState(false);
   const [panel, setPanel] = useState<"notelink" | "footnote" | "comments" | null>(null);
+
+  // Pictures: added from the toolbar, pasted, or dropped. The handlers below are made once, so they go through a ref.
+  const addPicturesRef = useRef<(files: File[], at?: number) => void>(() => {});
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [addingPictures, setAddingPictures] = useState(false);
+  const [pictureMessage, setPictureMessage] = useState<string | null>(null);
+  const messageTimer = useRef<number | undefined>(undefined);
+  const [coveredPx, setCoveredPx] = useState(0);
+  const [viewer, setViewer] = useState<{ pictures: ReturnType<typeof collectPictures>; index: number } | null>(null);
   const [activeFootnote, setActiveFootnote] = useState<string | null>(null);
   const [activeComment, setActiveComment] = useState<string | null>(null);
 
@@ -128,6 +142,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       TaskList,
       TaskItem.configure({ nested: true }),
       NoteLink,
+      NoteImage,
       Footnote,
       Comment,
       NoteLinkSuggestion.configure({
@@ -148,6 +163,22 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       attributes: { class: "editor-prose", "aria-label": "Document body" },
       scrollThreshold,
       scrollMargin,
+      // A screenshot or photo pasted from the clipboard becomes a picture. Pasting text still pastes text.
+      handlePaste: (_view, event) => {
+        const files = imageFilesFrom(event.clipboardData);
+        if (files.length === 0 || (event.clipboardData?.getData("text/plain") ?? "").trim()) return false;
+        event.preventDefault();
+        addPicturesRef.current(files);
+        return true;
+      },
+      // Picture files dropped from the computer land where they are dropped. Moving things inside the note is untouched.
+      handleDrop: (view, event, _slice, moved) => {
+        const files = moved ? [] : imageFilesFrom(event.dataTransfer);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        addPicturesRef.current(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+        return true;
+      },
       handleDOMEvents: {
         // Clicking a link to another note opens that note.
         click: (_view, event) => {
@@ -200,6 +231,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     (px: number) => {
       const grew = px > covered.current + 8;
       covered.current = px;
+      setCoveredPx(px);
       applyCovered(scrollThreshold, scrollMargin, px);
       if (grew) requestAnimationFrame(() => editorRef.current?.commands.scrollIntoView());
     },
@@ -207,6 +239,37 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   );
 
   useTypewriter(editor, scroller, covered, typewriter);
+
+  const say = useCallback((text: string) => {
+    setPictureMessage(text);
+    window.clearTimeout(messageTimer.current);
+    messageTimer.current = window.setTimeout(() => setPictureMessage(null), 7000);
+  }, []);
+  useEffect(() => () => window.clearTimeout(messageTimer.current), []);
+
+  const addPictures = useCallback(
+    async (files: File[], at?: number) => {
+      const ed = editorRef.current;
+      if (!ed || files.length === 0) return;
+      setAddingPictures(true);
+      try {
+        const { images, problems } = await getImageService().addFiles(files);
+        if (images.length && !insertImages(ed, images, at)) problems.push("Couldn’t put the picture there. Try another spot in the note.");
+        if (problems.length) say(problems.join(" "));
+      } finally {
+        setAddingPictures(false);
+      }
+    },
+    [say],
+  );
+  addPicturesRef.current = addPictures;
+
+  const openViewer = useCallback((id: string) => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const pictures = collectPictures(ed.state.doc);
+    if (pictures.length) setViewer({ pictures, index: Math.max(0, pictures.findIndex((p) => p.id === id)) });
+  }, []);
 
   const handledSignal = useRef(focusSignal);
   useEffect(() => {
@@ -262,7 +325,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
               className="note-title mb-6 w-full bg-transparent font-serif font-semibold tracking-tight outline-none placeholder:text-muted"
             />
             {!focusMode && <TagChips tags={tags} onTagClick={onTagClick} />}
-            <EditorContent editor={editor} />
+            <ImageViewerContext.Provider value={openViewer}>
+              <EditorContent editor={editor} />
+            </ImageViewerContext.Provider>
             {editor && (
               <FootnoteList
                 editor={editor}
@@ -279,6 +344,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
             onSpacingChange={changeSpacing}
             extra={{
               buttons: [
+                { id: "picture", icon: ImagePlus, label: "Picture", active: addingPictures, onClick: () => fileInput.current?.click() },
                 {
                   id: "notelink",
                   icon: FileSymlink,
@@ -309,6 +375,39 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           />
         )}
       </div>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        aria-label="Add pictures"
+        onChange={(e) => {
+          // Every chosen file goes to the checker, which explains anything it can't use.
+          const picked = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          void addPictures(picked);
+        }}
+      />
+      {(addingPictures || pictureMessage) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 z-30 flex max-w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2 rounded-xl border border-line bg-paper px-3.5 py-2 text-sm shadow-lg"
+          style={{ bottom: coveredPx + 44 }}
+        >
+          {addingPictures && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted" />}
+          <span>{addingPictures ? "Adding picture…" : pictureMessage}</span>
+        </div>
+      )}
+      {viewer && (
+        <ImageLightbox
+          images={viewer.pictures}
+          index={viewer.index}
+          onIndex={(index) => setViewer((v) => (v ? { ...v, index } : v))}
+          onClose={() => setViewer(null)}
+        />
+      )}
       {suggest && !suggestDismissed && (
         <NoteLinkMenu
           state={suggest}

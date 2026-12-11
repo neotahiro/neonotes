@@ -18,6 +18,8 @@ interface TopBarProps {
   onToggleTheme: () => void;
   /** The goal, focus and timer buttons. */
   tools?: ReactNode;
+  /** Pictures still waiting to be saved to Google Drive. */
+  picturesWaiting?: number;
 }
 
 const statusText: Record<SaveStatus, string> = {
@@ -38,7 +40,7 @@ const tone: Record<SaveStatus, string> = {
   error: "text-red-600 dark:text-red-400",
 };
 
-export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools }: TopBarProps) {
+export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, picturesWaiting = 0 }: TopBarProps) {
   const mod = useModKey();
   return (
     <header className="relative flex h-12 shrink-0 items-center gap-2 px-3">
@@ -50,6 +52,11 @@ export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, 
       />
       <p className="min-w-0 flex-1 truncate text-sm text-muted">{crumbs.join(" / ")}</p>
       {tools}
+      {picturesWaiting > 0 && (
+        <span role="status" className="shrink-0 text-xs text-muted" title="Pictures are saved to Google Drive in the background">
+          Uploading {picturesWaiting} picture{picturesWaiting === 1 ? "" : "s"}…
+        </span>
+      )}
       {status === "offline" ? (
         <button
           type="button"
