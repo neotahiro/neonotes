@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type MenuItem =
-  | { kind: "item"; label: string; onSelect: () => void; disabled?: boolean; icon?: LucideIcon }
+  | { kind: "item"; label: string; onSelect: () => void; disabled?: boolean; icon?: LucideIcon; /** Shown in red, for things like Delete. */ danger?: boolean }
   | { kind: "heading"; label: string }
   | { kind: "separator" };
 
@@ -83,9 +83,10 @@ export function Menu({ anchor, items, label, onClose }: MenuProps) {
             onClick={() => { item.onSelect(); onClose(); }}
             className={cn(
               "flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-40 disabled:hover:bg-transparent",
+              item.danger && "text-red-600 dark:text-red-400",
             )}
           >
-            {Icon && <Icon className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />}
+            {Icon && <Icon className={cn("h-4 w-4 shrink-0", item.danger ? "text-red-600 dark:text-red-400" : "text-muted")} strokeWidth={1.75} />}
             {item.label}
           </button>
         );

@@ -1,13 +1,12 @@
 "use client";
 import { useState } from "react";
 import {
-  ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpDown, ArrowUpZA, CalendarArrowDown, CalendarArrowUp, ChevronRight, FileText, FilePlus,
+  ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpZA, CalendarArrowDown, CalendarArrowUp, ChevronRight, Ellipsis, FileText, FilePlus,
   Folder, FolderInput, FolderOpen, Pencil, Pin, Star, Trash2,
 } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import type { SortMode } from "@/lib/order";
 import { cn } from "@/lib/utils";
-import { IconButton } from "@/components/ui/IconButton";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { useTreeDragContext } from "./treeDrag";
 
@@ -42,9 +41,6 @@ interface TreeRowProps extends TreeActions {
   flat?: boolean;
 }
 
-const reveal =
-  "flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100";
-
 /** The four ways to sort a folder, as menu entries. */
 export function sortMenuItems(onPick: (mode: SortMode) => void): MenuItem[] {
   return [
@@ -68,12 +64,20 @@ export function TreeRow(p: TreeRowProps) {
   const indent = 6 + depth * 14;
 
   const menuItems: MenuItem[] = [
+    { kind: "item", label: node.pinned ? "Unpin" : "Pin to top", icon: Pin, onSelect: () => p.onPin(node.id) },
+    isFolder
+      ? { kind: "item", label: "New document in folder", icon: FilePlus, onSelect: () => p.onAddDoc(node.id) }
+      : { kind: "item", label: node.favorite ? "Remove from favorites" : "Add to favorites", icon: Star, onSelect: () => p.onFavorite(node.id) },
+    { kind: "item", label: "Rename", icon: Pencil, onSelect: () => p.onStartRename(node.id) },
+    { kind: "separator" },
     { kind: "item", label: "Move up", icon: ArrowUp, disabled: !p.canStep(node.id, -1), onSelect: () => p.onStep(node.id, -1) },
     { kind: "item", label: "Move down", icon: ArrowDown, disabled: !p.canStep(node.id, 1), onSelect: () => p.onStep(node.id, 1) },
     { kind: "item", label: "Move to folder…", icon: FolderInput, onSelect: () => p.onMove(node) },
     ...(isFolder
       ? ([{ kind: "separator" }, { kind: "heading", label: "Sort what’s inside" }, ...sortMenuItems((mode) => p.onSort(node.id, mode))] as MenuItem[])
       : []),
+    { kind: "separator" },
+    { kind: "item", label: "Delete", icon: Trash2, danger: true, onSelect: () => p.onDelete(node) },
   ];
 
   return (
@@ -121,7 +125,7 @@ export function TreeRow(p: TreeRowProps) {
           type="button"
           onClick={() => (isFolder ? p.onToggle(node.id) : p.onSelect(node))}
           onDoubleClick={() => p.onStartRename(node.id)}
-          className="min-w-0 flex-1 truncate text-left"
+          className="min-w-0 flex-1 truncate text-left [@media(hover:none)]:pr-7"
         >
           {node.name || "Untitled"}
           {p.hint && <span className="ml-2 text-xs text-muted">{p.hint}</span>}
@@ -129,35 +133,35 @@ export function TreeRow(p: TreeRowProps) {
       )}
 
       {node.pinned && !editing && (
-        <Pin aria-label="Pinned" className="h-3 w-3 shrink-0 text-muted group-hover:hidden group-focus-within:hidden [@media(hover:none)]:hidden" strokeWidth={1.75} />
+        <Pin aria-label="Pinned" className="h-3 w-3 shrink-0 text-muted [@media(hover:none)]:mr-6" strokeWidth={1.75} />
       )}
 
+      {/* One "…" button holds every action. It shows when the pointer is over the row (always on touch screens) and fades over the end of the name. */}
       {!editing && (
-        <div className={reveal} data-no-drag>
-          <IconButton size="sm" icon={Pin} label={node.pinned ? "Unpin" : "Pin to top"} active={Boolean(node.pinned)} onClick={() => p.onPin(node.id)} />
-          {isFolder ? (
-            <IconButton size="sm" icon={FilePlus} label="New document in folder" onClick={() => p.onAddDoc(node.id)} />
-          ) : (
-            <IconButton
-              size="sm"
-              icon={Star}
-              label={node.favorite ? "Remove from favorites" : "Add to favorites"}
-              active={node.favorite}
-              onClick={() => p.onFavorite(node.id)}
-            />
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-r-md bg-gradient-to-l to-transparent pl-6 pr-1 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+            active ? "from-accent-soft via-accent-soft" : "from-hover via-hover",
+            menu ? "opacity-100" : "opacity-0",
           )}
-          <IconButton
-            size="sm"
-            icon={ArrowUpDown}
-            label="Move and arrange"
-            active={menu !== null}
+          data-no-drag
+        >
+          <button
+            type="button"
+            aria-label={`Actions for ${node.name || "Untitled"}`}
+            aria-haspopup="menu"
+            aria-expanded={menu !== null}
             onClick={(e) => setMenu(e.currentTarget.getBoundingClientRect())}
-          />
-          <IconButton size="sm" icon={Pencil} label="Rename" onClick={() => p.onStartRename(node.id)} />
-          <IconButton size="sm" icon={Trash2} label="Delete" onClick={() => p.onDelete(node)} />
+            className={cn(
+              "pointer-events-auto inline-flex h-6 w-6 items-center justify-center rounded-md text-muted transition-colors hover:text-ink",
+              menu ? "bg-line text-ink" : "hover:bg-line",
+            )}
+          >
+            <Ellipsis className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         </div>
       )}
-      {menu && <Menu anchor={menu} label="Move and arrange" items={menuItems} onClose={() => setMenu(null)} />}
+      {menu && <Menu anchor={menu} label={`Actions for ${node.name || "Untitled"}`} items={menuItems} onClose={() => setMenu(null)} />}
     </div>
   );
 }

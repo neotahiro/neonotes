@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDownUp, FilePlus, FolderPlus, Search, Star, Trash2 } from "lucide-react";
 import type { Workspace } from "@/hooks/useWorkspace";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
@@ -13,6 +13,8 @@ import { TreeRow, sortMenuItems, type TreeActions } from "@/components/navigatio
 import { DragGhost, TreeDragProvider, useTreeDrag } from "@/components/navigation/treeDrag";
 import { Menu } from "@/components/ui/Menu";
 import { planStep } from "@/lib/order";
+import { useSidebarWidth } from "@/hooks/useSidebarWidth";
+import { SIDEBAR_MAX, SIDEBAR_MIN } from "@/lib/sidebarWidth";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import { Logo } from "@/components/ui/Logo";
@@ -43,6 +45,18 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
   const [targetId, setTargetId] = useState<string | null>(null); // folder that new items are created in
   const [rootMenu, setRootMenu] = useState<DOMRect | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
+
+  // The width can be changed on a computer by dragging the sidebar's right edge. It is remembered on this device.
+  const sidebarWidth = useSidebarWidth();
+  const [resizing, setResizing] = useState(false);
+  const resizeStart = useRef<{ x: number; width: number } | null>(null);
+  const endResize = (clientX: number | null) => {
+    const start = resizeStart.current;
+    if (!start) return;
+    resizeStart.current = null;
+    setResizing(false);
+    sidebarWidth.commit(clientX === null ? sidebarWidth.width : start.width + clientX - start.x);
+  };
 
   // After loading, open the folders that contain the current document.
   useEffect(() => {
@@ -176,10 +190,12 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
       <aside
         aria-label="Documents"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-sidebar transition-all duration-200",
-          "md:static md:z-auto",
-          open ? "translate-x-0" : "-translate-x-full md:translate-x-0 md:-ml-72",
+          "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-sidebar",
+          resizing ? "transition-none" : "transition-all duration-200",
+          "md:relative md:z-auto md:w-[var(--sb-w)]",
+          open ? "translate-x-0" : "-translate-x-full md:translate-x-0 md:-ml-[var(--sb-w)]",
         )}
+        style={{ "--sb-w": `${sidebarWidth.width}px` } as CSSProperties}
       >
         <div className="flex h-12 items-center justify-between px-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -303,6 +319,39 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
         </div>
 
         <ProfileMenu user={user} />
+        {/* Drag this edge to change the width (computers only). Double-click to go back to the usual width. */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Sidebar width"
+          aria-valuemin={SIDEBAR_MIN}
+          aria-valuemax={SIDEBAR_MAX}
+          aria-valuenow={sidebarWidth.width}
+          tabIndex={0}
+          title="Drag to change the width. Double-click to reset."
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            resizeStart.current = { x: e.clientX, width: sidebarWidth.width };
+            setResizing(true);
+          }}
+          onPointerMove={(e) => {
+            const start = resizeStart.current;
+            if (start) sidebarWidth.change(start.width + e.clientX - start.x);
+          }}
+          onPointerUp={(e) => endResize(e.clientX)}
+          onPointerCancel={() => endResize(null)}
+          onDoubleClick={sidebarWidth.reset}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") { e.preventDefault(); sidebarWidth.commit(sidebarWidth.width - 16); }
+            else if (e.key === "ArrowRight") { e.preventDefault(); sidebarWidth.commit(sidebarWidth.width + 16); }
+            else if (e.key === "Home") { e.preventDefault(); sidebarWidth.reset(); }
+          }}
+          className={cn(
+            "absolute inset-y-0 -right-[2px] z-10 hidden w-[4px] cursor-col-resize touch-none transition-colors hover:bg-accent focus-visible:bg-accent md:block",
+            resizing && "bg-accent",
+          )}
+        />
       </aside>
 
       <ConfirmDialog
