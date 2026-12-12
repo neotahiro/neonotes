@@ -31,7 +31,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [dimOthers, setDimOthers] = useState(false);
   const [words, setWords] = useState(0);
   const [typewriter, setTypewriter] = useState(false);
-  const [quiet, setQuiet] = useState(true); // on unless switched off
+  const [quiet, setQuiet] = useState(false); // off unless switched on
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
@@ -42,7 +42,7 @@ export function AppShell({ user }: { user: UserInfo }) {
     try {
       setDimOthers(localStorage.getItem(DIM_KEY) === "1");
       setTypewriter(localStorage.getItem(TYPEWRITER_KEY) === "1");
-      setQuiet(localStorage.getItem(QUIET_KEY) !== "0");
+      setQuiet(localStorage.getItem(QUIET_KEY) === "1");
     } catch { /* storage unavailable */ }
   }, []);
   const changeTypewriter = useCallback((on: boolean) => {
