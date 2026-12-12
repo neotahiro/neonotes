@@ -207,6 +207,14 @@ export function useWorkspace() {
     [mutate, setActive],
   );
 
+  /** Adds notes and folders that were made somewhere else (a restored backup). Nothing already here is changed. */
+  const importNodes = useCallback(
+    (added: WorkspaceNode[]) => {
+      if (added.length) mutate((prev) => [...prev, ...added]);
+    },
+    [mutate],
+  );
+
   const update = useCallback(
     (id: string, patch: Partial<WorkspaceNode>) => {
       mutate((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)));
@@ -301,7 +309,7 @@ export function useWorkspace() {
 
   return {
     nodes, activeId, ready, status, revision, notice, dismissNotice: () => setNotice(null), syncNow,
-    select: setActive, create, rename, setContent, toggleFavorite, togglePin, remove, move, place, step, sortFolder,
+    select: setActive, create, importNodes, rename, setContent, toggleFavorite, togglePin, remove, move, place, step, sortFolder,
   };
 }
 

@@ -115,6 +115,13 @@ export function createImageService(parts: ServiceParts) {
       return stored ? { blob: stored.blob, mime: stored.mime } : null;
     },
 
+    /** Keeps a picture from a backup under its original id, and sends it to Drive in the background. */
+    async restoreFile(id: string, blob: Blob, mime: ImageMime, width: number, height: number): Promise<void> {
+      if (!(await db.get(id))) await db.put({ id, blob, mime, width, height, uploaded: 0, createdAt: now() });
+      await refresh().catch(() => undefined);
+      void uploadPending();
+    },
+
     uploadPending,
     refresh,
     pendingCount: () => pending,

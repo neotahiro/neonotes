@@ -10,6 +10,8 @@ export interface BackupNode {
   pinned?: boolean;
   order?: number;
   content: string;
+  /** Where a note remembers the id it was first created with (links between notes use it). */
+  sync?: { localId?: string };
   createdAt: number;
   updatedAt: number;
 }

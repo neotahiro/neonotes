@@ -329,7 +329,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
           </button>
         </div>
 
-        <ProfileMenu user={user} nodes={ws.nodes} />
+        <ProfileMenu user={user} nodes={ws.nodes} onImport={ws.importNodes} />
         {/* Drag this edge to change the width (computers only). Double-click to go back to the usual width. */}
         <div
           role="separator"

@@ -98,6 +98,7 @@ export async function createBackup({ nodes, fetchImage, now = new Date(), onProg
     createdAt: now.toISOString(),
     nodes: nodes.map((n) => ({
       id: n.id,
+      linkId: n.sync?.localId ?? n.id,
       kind: n.kind,
       name: n.name,
       parentId: n.parentId,

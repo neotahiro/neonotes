@@ -5,6 +5,7 @@ import { signOutAction } from "@/app/actions";
 import { clearOfflinePages } from "@/lib/offline";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
 import { BackupItem } from "./BackupItem";
+import { RestoreItem } from "./RestoreItem";
 import { cn } from "@/lib/utils";
 
 type DriveState = "idle" | "checking" | "connected" | "reauth" | "error";
@@ -17,7 +18,7 @@ const driveText: Record<DriveState, string> = {
   error: "Couldn’t reach Google Drive. Try again later.",
 };
 
-export function ProfileMenu({ user, nodes }: { user: UserInfo; nodes: WorkspaceNode[] }) {
+export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: WorkspaceNode[]; onImport: (nodes: WorkspaceNode[]) => void }) {
   const [open, setOpen] = useState(false);
   const [drive, setDrive] = useState<DriveState>("idle");
   const box = useRef<HTMLDivElement>(null);
@@ -69,6 +70,7 @@ export function ProfileMenu({ user, nodes }: { user: UserInfo; nodes: WorkspaceN
             {driveText[drive]}
           </p>
           <BackupItem nodes={nodes} />
+          <RestoreItem onImport={onImport} />
           <form action={signOutAction} onSubmit={clearOfflinePages}>
             <button
               type="submit"
