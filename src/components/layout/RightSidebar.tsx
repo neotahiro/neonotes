@@ -51,7 +51,7 @@ export function RightSidebar({ open, view, onView, onClose, host }: RightSidebar
                 onClick={() => onView(t.id)}
                 className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors hover:bg-hover [@media(hover:none)]:py-3"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-raised text-ink">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center text-ink">
                   <t.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
                 </span>
                 <span className="min-w-0">
@@ -63,7 +63,7 @@ export function RightSidebar({ open, view, onView, onClose, host }: RightSidebar
           ))}
           {LATER.map((t) => (
             <li key={t.label} aria-disabled className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 opacity-45">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line text-muted">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center text-muted">
                 <t.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
               </span>
               <span className="min-w-0">

@@ -10,11 +10,11 @@ import { collectFootnotes } from "@/lib/editor/annotations";
 import { FootnotePanel } from "./FootnotePanel";
 import { NoteLinkPicker } from "./NoteLinkPicker";
 
-const big = "flex h-12 items-center gap-3 rounded-lg border border-line bg-raised px-3 text-left text-sm transition-colors hover:bg-hover disabled:opacity-40";
+const big = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors disabled:opacity-40";
 
 function Action({ icon: Icon, label, hint, onClick, disabled, active }: { icon: LucideIcon; label: string; hint?: string; onClick: () => void; disabled?: boolean; active?: boolean }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active} className={cn(big, active && "border-accent bg-accent-soft text-accent")}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active} className={cn(big, active ? "bg-accent-soft text-accent" : "hover:bg-hover")}>
       <Icon className="h-5 w-5 shrink-0" strokeWidth={1.75} />
       <span className="min-w-0">
         <span className="block">{label}</span>
@@ -48,7 +48,7 @@ export function InsertPanel({ editor, notes, currentId, onPicture, onFootnote, o
   );
 }
 
-const small = "h-10 rounded-md border border-line bg-raised px-2 text-sm transition-colors hover:bg-hover disabled:opacity-40";
+const small = "h-10 rounded-md px-2 text-sm transition-colors hover:bg-hover disabled:opacity-40";
 
 /** Make a table, and change the one the cursor is in. */
 export function TablePanel({ editor }: { editor: Editor }) {

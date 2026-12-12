@@ -57,8 +57,8 @@ function Tile({ icon: Icon, label, active, disabled, onClick }: { icon: LucideIc
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex h-11 items-center justify-center rounded-lg border transition-colors disabled:opacity-35 [@media(hover:none)]:h-12",
-        active ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised text-ink hover:bg-hover",
+        "flex h-11 items-center justify-center rounded-lg transition-colors disabled:opacity-35 [@media(hover:none)]:h-12",
+        active ? "bg-accent-soft text-accent" : "text-ink hover:bg-hover",
       )}
     >
       <Icon className="h-5 w-5" strokeWidth={1.75} />
@@ -184,8 +184,8 @@ export function FormatPanel({ editor, spacing, onSpacingChange }: FormatPanelPro
               aria-pressed={s.indentStyle === style}
               onClick={() => chain().toggleIndentStyle(style).run()}
               className={cn(
-                "h-11 rounded-lg border px-2 text-sm transition-colors [@media(hover:none)]:h-12",
-                s.indentStyle === style ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised text-ink hover:bg-hover",
+                "h-11 rounded-lg px-2 text-sm transition-colors [@media(hover:none)]:h-12",
+                s.indentStyle === style ? "bg-accent-soft text-accent" : "text-ink hover:bg-hover",
               )}
             >
               {label}
