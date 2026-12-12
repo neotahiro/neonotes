@@ -179,3 +179,12 @@ test("a backup with no notes still works", async () => {
   assert.equal(result.notes, 0);
   assert.ok((await readZip(result.blob)).has("NeoNotes backup " + result.fileName.slice(16, 26) + "/neonotes-backup.json"));
 });
+
+import { footnotesToHtml } from "../src/lib/backup/layout";
+
+test("footnote marks are numbered and listed on a standalone page", () => {
+  const out = footnotesToHtml('<p>A<sup class="footnote-ref" data-footnote-id="x" data-footnote="One &amp; two"></sup>B</p>');
+  assert.match(out, /<sup><a href="#note-1" id="ref-1">1<\/a><\/sup>/);
+  assert.match(out, /<li id="note-1">One &amp; two /);
+  assert.equal(footnotesToHtml("<p>none</p>"), "<p>none</p>");
+});

@@ -14,6 +14,8 @@ import { Editor } from "@/components/editor/Editor";
 import { NoticeBar } from "./NoticeBar";
 import { Sidebar } from "./Sidebar";
 import { useQuietTyping } from "@/hooks/useQuietTyping";
+import { exportNote } from "@/lib/export/browser";
+import type { ExportFormat } from "@/lib/export/exportNote";
 import { TopBar } from "./TopBar";
 import { TopTools } from "./TopTools";
 import { StartScreen } from "./StartScreen";
@@ -35,6 +37,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
+  const [exportMsg, setExportMsg] = useState<string | null>(null);
   const timer = useTimer();
   const picturesWaiting = useImageUploads();
 
@@ -84,6 +87,13 @@ export function AppShell({ user }: { user: UserInfo }) {
   }, []);
 
   const active = ws.nodes.find((n) => n.id === ws.activeId && n.kind === "doc") ?? null;
+  const runExport = (format: ExportFormat) => {
+    if (!active) return;
+    setExportMsg(null);
+    exportNote(format, { name: active.name, content: active.content })
+      .then((message) => setExportMsg(message))
+      .catch(() => setExportMsg("Couldn’t export this note. Try again, or try another format."));
+  };
   const parent = active ? ws.nodes.find((n) => n.id === active.parentId) : null;
   const crumbs = active ? [...(parent ? [parent.name] : []), active.name || "Untitled"] : [];
   // Every note, for linking between notes. Each shows the folders it sits in.
@@ -182,11 +192,13 @@ export function AppShell({ user }: { user: UserInfo }) {
                 allTags={tagIndex.all}
                 onTagsChange={changeTags}
                 findOpen={findOpen}
+                onExport={runExport}
                 onFind={() => (findOpen ? setFindOpen(false) : openFind())}
               />
             }
           />
         )}
+        {exportMsg && <NoticeBar message={exportMsg} onDismiss={() => setExportMsg(null)} />}
         {ws.notice && <NoticeBar message={ws.notice} onDismiss={ws.dismissNotice} />}
         {!ws.ready ? (
           <main className="flex-1" aria-busy="true" />

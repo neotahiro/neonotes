@@ -110,12 +110,28 @@ const PAGE_STYLE = `
   table { border-collapse: collapse; width: 100%; }
   td, th { border: 1px solid #e3dacb; padding: 0.4rem 0.6rem; vertical-align: top; }
   hr { border: 0; border-top: 1px solid #8f8475; width: 40%; margin: 2rem auto; }
+  ol.footnotes { font-size: 0.85em; color: #665c52; }
+  sup a, ol.footnotes a { text-decoration: none; color: #2a6a65; }
+  @media print { body { background: #fff; margin: 0; max-width: none; padding: 0; font-size: 12pt; } figure, table, blockquote, pre { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } }
 `;
+
+/** Footnote marks are empty in the editor's HTML (the app draws the numbers). On a standalone page, number them and list them at the end. */
+export function footnotesToHtml(body: string): string {
+  const notes: string[] = [];
+  const out = body.replace(/<sup\b[^>]*data-footnote-id=[^>]*>\s*<\/sup>/g, (tag) => {
+    const text = /data-footnote="([^"]*)"/.exec(tag)?.[1] ?? "";
+    notes.push(text);
+    return `<sup><a href="#note-${notes.length}" id="ref-${notes.length}">${notes.length}</a></sup>`;
+  });
+  if (!notes.length) return body;
+  const items = notes.map((t, i) => `<li id="note-${i + 1}">${t} <a href="#ref-${i + 1}">\u21a9</a></li>`).join("\n");
+  return `${out}\n<hr>\n<ol class="footnotes">\n${items}\n</ol>`;
+}
 
 /** One note as a page you can open in any browser or word processor. The note's hidden settings are left out. */
 export function noteHtml(note: { name: string; content: string }, rewrite: (html: string) => string): string {
   const { settings, markerLength } = readSettings(note.content);
-  const body = rewrite(markerLength ? note.content.slice(markerLength) : note.content);
+  const body = footnotesToHtml(rewrite(markerLength ? note.content.slice(markerLength) : note.content));
   const title = escapeHtml(note.name || "Untitled");
   const tags = settings.tags.length ? `<p class="tags">${settings.tags.map((t) => `#${escapeHtml(t)}`).join("  ")}</p>` : "";
   return `<!doctype html>

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Focus, Search, Tag, Target, Timer } from "lucide-react";
+import { Download, Focus, Search, Tag, Target, Timer } from "lucide-react";
+import { Menu } from "@/components/ui/Menu";
+import { EXPORT_FORMATS, type ExportFormat } from "@/lib/export/exportNote";
 import { IconButton } from "@/components/ui/IconButton";
 import { FocusPanel } from "@/components/tools/FocusPanel";
 import { GoalPanel } from "@/components/tools/GoalPanel";
@@ -32,14 +34,16 @@ interface TopToolsProps {
   onTagsChange: (tags: string[]) => void;
   /** Find and replace in the open note. */
   findOpen: boolean;
+  onExport: (format: ExportFormat) => void;
   onFind: () => void;
 }
 
 /** The find, tags, goal, focus and timer buttons in the top bar. Each opens a small panel underneath. */
-export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange, onStartFocus, typewriter, onTypewriterChange, quiet, onQuietChange, timer, tags, allTags, onTagsChange, findOpen, onFind }: TopToolsProps) {
+export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange, onStartFocus, typewriter, onTypewriterChange, quiet, onQuietChange, timer, tags, allTags, onTagsChange, findOpen, onFind, onExport }: TopToolsProps) {
   const mod = useModKey();
   const [open, setOpen] = useState<Tool | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const [exportAnchor, setExportAnchor] = useState<DOMRect | null>(null);
 
   // Panels close when you click or tap outside them, or press Escape.
   useEffect(() => {
@@ -62,6 +66,18 @@ export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange,
   return (
     <div ref={rootRef} className="flex items-center">
       <IconButton icon={Search} label="Find and replace" shortcut={`${mod}+F`} active={findOpen} disabled={!hasNote} onClick={onFind} />
+      <IconButton icon={Download} label="Export note" disabled={!hasNote} active={exportAnchor !== null} onClick={(e) => setExportAnchor(e.currentTarget.getBoundingClientRect())} />
+      {exportAnchor && (
+        <Menu
+          anchor={exportAnchor}
+          label="Export this note as"
+          onClose={() => setExportAnchor(null)}
+          items={[
+            { kind: "heading", label: "Export this note as" },
+            ...EXPORT_FORMATS.map((f) => ({ kind: "item" as const, label: f.label, onSelect: () => onExport(f.id) })),
+          ]}
+        />
+      )}
       <IconButton icon={Tag} label="Tags" active={open === "tags"} onClick={() => toggle("tags")} />
       <IconButton icon={Target} label="Writing goal" active={open === "goal"} onClick={() => toggle("goal")} />
       <IconButton icon={Focus} label="Focus mode" active={open === "focus"} onClick={() => toggle("focus")} />
