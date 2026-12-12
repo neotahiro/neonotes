@@ -163,3 +163,24 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 /* Quiet while typing: the bars fade while you write (see useQuietTyping) and return when the mouse moves or you touch the screen. */
 html[data-typing] .quiet-bar { opacity: 0.08; }
 html[data-typing] .quiet-bar:hover, html[data-typing] .quiet-bar:focus-within { opacity: 1; }
+
+/* Printing one note (Export → PDF): only #print-root is shown, in plain black on white. */
+#print-root { display: none; }
+@media print {
+  body > *:not(#print-root) { display: none !important; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  #print-root { display: block; color: #000; background: #fff; font: 12pt/1.6 Georgia, "Times New Roman", serif; }
+  #print-root h1.note-title { font-size: 22pt; line-height: 1.25; margin: 0 0 4pt; }
+  #print-root p.tags { margin: 0 0 14pt; font: 10pt/1.4 system-ui, sans-serif; color: #555; }
+  #print-root img { max-width: 100%; height: auto; }
+  #print-root figure { margin: 12pt 0; text-align: center; break-inside: avoid; }
+  #print-root figcaption { font-style: italic; font-size: 10pt; color: #555; }
+  #print-root blockquote { margin-left: 0; padding-left: 10pt; border-left: 3pt solid #777; color: #333; break-inside: avoid; }
+  #print-root table { border-collapse: collapse; width: 100%; break-inside: avoid; }
+  #print-root td, #print-root th { border: 1px solid #999; padding: 3pt 5pt; vertical-align: top; }
+  #print-root hr { border: 0; border-top: 1px solid #777; width: 40%; margin: 16pt auto; }
+  #print-root pre { white-space: pre-wrap; break-inside: avoid; }
+  #print-root h1, #print-root h2, #print-root h3 { break-after: avoid; }
+  #print-root ol.footnotes { font-size: 10pt; color: #333; }
+  #print-root a { color: #000; text-decoration: none; }
+}

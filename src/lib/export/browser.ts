@@ -2,28 +2,22 @@
 import { downloadBlob, fetchImageForBackup } from "../backup/browser";
 import { exportFileName, standalonePage, textExport, type ExportFormat } from "./exportNote";
 
-/** Opens the device's print dialog for a page, from a hidden frame, so "Save as PDF" gives just the note. */
-function printPage(html: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const frame = document.createElement("iframe");
-    frame.setAttribute("aria-hidden", "true");
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
-    const cleanup = () => setTimeout(() => frame.remove(), 1000);
-    frame.onload = () => {
-      const win = frame.contentWindow;
-      if (!win) { cleanup(); return reject(new Error("no frame")); }
-      const imgs = [...win.document.images];
-      const loaded = Promise.all(imgs.map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
-      void loaded.then(() => {
-        win.addEventListener("afterprint", cleanup, { once: true });
-        win.focus();
-        win.print();
-        resolve();
-      });
-    };
-    frame.srcdoc = html;
-    document.body.appendChild(frame);
-  });
+/**
+ * Opens the device's print dialog with only the note on the page, so "Save as PDF" gives just the note.
+ * The note is put into a hidden block of this page (shown only when printing; see "#print-root" in globals.css).
+ * A hidden frame would also work in some browsers, but the app's security rules and Android's browser both get in its way.
+ */
+async function printPage(html: string): Promise<void> {
+  document.getElementById("print-root")?.remove();
+  const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? "";
+  const root = document.createElement("div");
+  root.id = "print-root";
+  root.innerHTML = body;
+  document.body.appendChild(root);
+  // Wait for the pictures, or the page would print with empty boxes.
+  await Promise.all([...root.querySelectorAll("img")].map((img) => (img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }))));
+  window.addEventListener("afterprint", () => root.remove(), { once: true });
+  window.print();
 }
 
 /** Exports one note. Returns a short message when something needs the person's attention, otherwise null. */
