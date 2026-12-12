@@ -31,6 +31,8 @@ import { getImageService } from "@/lib/images/service";
 import { ImageViewerContext } from "./imageViewer";
 import { ImageLightbox } from "./ImageLightbox";
 import { NoteLinkSuggestion, type NoteLinkSuggestState } from "@/lib/editor/noteLinkSuggestion";
+import { SlashMenu, type SlashState } from "@/lib/editor/slashExtension";
+import { SlashMenuView } from "./SlashMenuView";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
 import { NoteLinkMenu } from "./NoteLinkMenu";
 import { TagChips } from "./TagChips";
@@ -83,6 +85,8 @@ interface EditorProps {
   onOpenNote?: (id: string) => void;
   /** Typewriter scrolling: keep the line you are typing at one height on the screen. */
   typewriter?: boolean;
+  /** The "/" menu for inserting blocks. On unless switched off. */
+  slashMenu?: boolean;
   /** Called when a tag under the title is clicked. */
   onTagClick?: (tag: string) => void;
   /** Find and replace: whether the bar is open, how to close it, and a number that changes when Find is asked for again. */
@@ -91,7 +95,7 @@ interface EditorProps {
   onFindClose?: () => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -116,6 +120,12 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const registerKeys = useCallback((handler: ((e: KeyboardEvent) => boolean) | null) => { keyHandler.current = handler; }, []);
   const [suggest, setSuggest] = useState<NoteLinkSuggestState | null>(null);
   const [suggestDismissed, setSuggestDismissed] = useState(false);
+  const slashKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null);
+  const registerSlashKeys = useCallback((handler: ((e: KeyboardEvent) => boolean) | null) => { slashKeys.current = handler; }, []);
+  const [slash, setSlash] = useState<SlashState | null>(null);
+  const [slashDismissed, setSlashDismissed] = useState(false);
+  const slashOn = useRef(slashMenu);
+  slashOn.current = slashMenu;
   const [panel, setPanel] = useState<"notelink" | "footnote" | "comments" | null>(null);
 
   // Pictures: added from the toolbar, pasted, or dropped. The handlers below are made once, so they go through a ref.
@@ -156,6 +166,15 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       DashShortcuts,
       SmartTyping,
       FindReplace,
+      SlashMenu.configure({
+        onChange: (state) => {
+          setSlash(state);
+          if (!state) setSlashDismissed(false);
+        },
+        onKey: (event) => slashKeys.current?.(event) ?? false,
+        isEnabled: () => slashOn.current,
+        onPicture: () => fileInput.current?.click(),
+      }),
       NoteLinkSuggestion.configure({
         onChange: (state) => {
           setSuggest(state);
@@ -420,6 +439,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           onIndex={(index) => setViewer((v) => (v ? { ...v, index } : v))}
           onClose={() => setViewer(null)}
         />
+      )}
+      {slash && !slashDismissed && slashMenu && (
+        <SlashMenuView state={slash} registerKeys={registerSlashKeys} onDismiss={() => setSlashDismissed(true)} />
       )}
       {suggest && !suggestDismissed && (
         <NoteLinkMenu

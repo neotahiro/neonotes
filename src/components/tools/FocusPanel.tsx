@@ -7,11 +7,13 @@ interface FocusPanelProps {
   disabled: boolean;
   typewriter: boolean;
   onTypewriterChange: (on: boolean) => void;
+  slash: boolean;
+  onSlashChange: (on: boolean) => void;
   quiet: boolean;
   onQuietChange: (on: boolean) => void;
 }
 
-export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange, quiet, onQuietChange }: FocusPanelProps) {
+export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange, slash, onSlashChange, quiet, onQuietChange }: FocusPanelProps) {
   return (
     <div className="space-y-3">
       <div>
@@ -37,7 +39,7 @@ export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, on
       </button>
 
       <div className="space-y-2 border-t border-line pt-3">
-        <h2 className="text-sm font-medium">Long writing sessions</h2>
+        <h2 className="text-sm font-medium">Writing options</h2>
         <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
           <span>
             Typewriter scrolling
@@ -46,6 +48,15 @@ export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, on
             </span>
           </span>
           <input type="checkbox" checked={typewriter} onChange={(e) => onTypewriterChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+          <span>
+            Slash menu
+            <span className="block text-xs text-muted">
+              Type / at the start of a line to insert a heading, list, table, divider and more.
+            </span>
+          </span>
+          <input type="checkbox" checked={slash} onChange={(e) => onSlashChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
         </label>
         <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
           <span>

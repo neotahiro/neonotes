@@ -23,6 +23,7 @@ import { StartScreen } from "./StartScreen";
 const DIM_KEY = "noenotes-focus-dim";
 const TYPEWRITER_KEY = "noenotes-typewriter";
 const QUIET_KEY = "noenotes-quiet";
+const SLASH_KEY = "noenotes-slash";
 
 export function AppShell({ user }: { user: UserInfo }) {
   const ws = useWorkspace();
@@ -34,6 +35,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [words, setWords] = useState(0);
   const [typewriter, setTypewriter] = useState(false);
   const [quiet, setQuiet] = useState(false); // off unless switched on
+  const [slash, setSlash] = useState(true); // on unless switched off
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
@@ -46,11 +48,16 @@ export function AppShell({ user }: { user: UserInfo }) {
       setDimOthers(localStorage.getItem(DIM_KEY) === "1");
       setTypewriter(localStorage.getItem(TYPEWRITER_KEY) === "1");
       setQuiet(localStorage.getItem(QUIET_KEY) === "1");
+      setSlash(localStorage.getItem(SLASH_KEY) !== "0");
     } catch { /* storage unavailable */ }
   }, []);
   const changeTypewriter = useCallback((on: boolean) => {
     setTypewriter(on);
     try { localStorage.setItem(TYPEWRITER_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
+  }, []);
+  const changeSlash = useCallback((on: boolean) => {
+    setSlash(on);
+    try { localStorage.setItem(SLASH_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
   }, []);
   const changeQuiet = useCallback((on: boolean) => {
     setQuiet(on);
@@ -185,6 +192,8 @@ export function AppShell({ user }: { user: UserInfo }) {
                 onStartFocus={() => setFocus(true)}
                 typewriter={typewriter}
                 onTypewriterChange={changeTypewriter}
+                slash={slash}
+                onSlashChange={changeSlash}
                 quiet={quiet}
                 onQuietChange={changeQuiet}
                 timer={timer}
@@ -213,6 +222,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             focusMode={focus}
             dimOthers={dimOthers}
             typewriter={typewriter}
+            slashMenu={slash}
             onWordCount={setWords}
             onTagClick={showTag}
             findOpen={findOpen}
