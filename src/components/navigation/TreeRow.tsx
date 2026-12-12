@@ -85,7 +85,7 @@ export function TreeRow(p: TreeRowProps) {
       {...dnd}
       className={cn(
         "group relative flex h-8 select-none items-center gap-1 rounded-md pr-1 text-sm transition-colors [-webkit-touch-callout:none] [@media(hover:none)]:h-10",
-        at === "inside" ? "bg-accent-soft ring-1 ring-accent" : active ? "bg-raised font-semibold text-ink shadow-[inset_3px_0_0_var(--accent)]" : "text-ink hover:bg-hover",
+        at === "inside" ? "bg-accent-soft ring-1 ring-accent" : active ? "bg-raised font-semibold text-ink" : "text-ink hover:bg-hover",
         drag.draggingId === node.id && "opacity-40",
       )}
       style={{ paddingLeft: indent }}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import { signOutAction } from "@/app/actions";
 import { clearOfflinePages } from "@/lib/offline";
@@ -20,6 +20,22 @@ const driveText: Record<DriveState, string> = {
 export function ProfileMenu({ user, nodes }: { user: UserInfo; nodes: WorkspaceNode[] }) {
   const [open, setOpen] = useState(false);
   const [drive, setDrive] = useState<DriveState>("idle");
+  const box = useRef<HTMLDivElement>(null);
+
+  // Close the menu when the person clicks or taps anywhere else, or presses Escape.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
 
   // Check the Drive connection each time the menu opens.
   useEffect(() => {
@@ -40,7 +56,7 @@ export function ProfileMenu({ user, nodes }: { user: UserInfo; nodes: WorkspaceN
   }, [open]);
 
   return (
-    <div className="relative border-t border-line p-2">
+    <div ref={box} className="relative border-t border-line p-2">
       {open && (
         <div className="absolute bottom-full left-2 right-2 mb-1 rounded-lg border border-line bg-paper p-1 shadow-lg">
           <p
