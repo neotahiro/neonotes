@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import { signOutAction } from "@/app/actions";
 import { clearOfflinePages } from "@/lib/offline";
-import type { UserInfo } from "@/lib/types";
+import type { UserInfo, WorkspaceNode } from "@/lib/types";
+import { BackupItem } from "./BackupItem";
 import { cn } from "@/lib/utils";
 
 type DriveState = "idle" | "checking" | "connected" | "reauth" | "error";
@@ -16,7 +17,7 @@ const driveText: Record<DriveState, string> = {
   error: "Couldn’t reach Google Drive. Try again later.",
 };
 
-export function ProfileMenu({ user }: { user: UserInfo }) {
+export function ProfileMenu({ user, nodes }: { user: UserInfo; nodes: WorkspaceNode[] }) {
   const [open, setOpen] = useState(false);
   const [drive, setDrive] = useState<DriveState>("idle");
 
@@ -51,6 +52,7 @@ export function ProfileMenu({ user }: { user: UserInfo }) {
           >
             {driveText[drive]}
           </p>
+          <BackupItem nodes={nodes} />
           <form action={signOutAction} onSubmit={clearOfflinePages}>
             <button
               type="submit"

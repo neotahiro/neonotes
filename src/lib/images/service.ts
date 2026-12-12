@@ -109,6 +109,12 @@ export function createImageService(parts: ServiceParts) {
       return url;
     },
 
+    /** A picture stored on this device, as a file (for backups), or null if it isn't here. */
+    async localFile(id: string): Promise<{ blob: Blob; mime: ImageMime } | null> {
+      const stored = await db.get(id).catch(() => undefined);
+      return stored ? { blob: stored.blob, mime: stored.mime } : null;
+    },
+
     uploadPending,
     refresh,
     pendingCount: () => pending,
