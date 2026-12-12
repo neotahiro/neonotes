@@ -89,7 +89,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const active = ws.nodes.find((n) => n.id === ws.activeId && n.kind === "doc") ?? null;
   const runExport = (format: ExportFormat) => {
     if (!active) return;
-    setExportMsg(null);
+    setExportMsg(format === "pdf" ? "Getting the note ready to print…" : null);
     exportNote(format, { name: active.name, content: active.content })
       .then((message) => setExportMsg(message))
       .catch(() => setExportMsg("Couldn’t export this note. Try again, or try another format."));
