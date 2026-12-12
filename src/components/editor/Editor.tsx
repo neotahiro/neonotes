@@ -31,6 +31,7 @@ import { getImageService } from "@/lib/images/service";
 import { ImageViewerContext } from "./imageViewer";
 import { ImageLightbox } from "./ImageLightbox";
 import { NoteLinkSuggestion, type NoteLinkSuggestState } from "@/lib/editor/noteLinkSuggestion";
+import { Indent } from "@/lib/editor/indentExtension";
 import { SlashMenu, type SlashState } from "@/lib/editor/slashExtension";
 import { SlashMenuView } from "./SlashMenuView";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
@@ -164,6 +165,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Footnote,
       Comment,
       DashShortcuts,
+      Indent,
       SmartTyping,
       FindReplace,
       SlashMenu.configure({

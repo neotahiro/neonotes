@@ -1,3 +1,4 @@
+import { indentCss } from "../editor/indent";
 import { readSettings } from "../editor/noteSettings";
 
 /** The part of a note or folder that a backup needs. */
@@ -112,6 +113,7 @@ const PAGE_STYLE = `
   table { border-collapse: collapse; width: 100%; }
   td, th { border: 1px solid #e3dacb; padding: 0.4rem 0.6rem; vertical-align: top; }
   hr { border: 0; border-top: 1px solid #8f8475; width: 40%; margin: 2rem auto; }
+  ${indentCss("body")}
   ol.footnotes { font-size: 0.85em; color: #665c52; }
   sup a, ol.footnotes a { text-decoration: none; color: #2a6a65; }
   @media print { body { background: #fff; margin: 0; max-width: none; padding: 0; font-size: 12pt; } figure, table, blockquote, pre { break-inside: avoid; } h1, h2, h3 { break-after: avoid; } }
