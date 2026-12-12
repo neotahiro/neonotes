@@ -43,7 +43,7 @@ const tone: Record<SaveStatus, string> = {
 export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, picturesWaiting = 0 }: TopBarProps) {
   const mod = useModKey();
   return (
-    <header className="relative flex h-12 shrink-0 items-center gap-2 px-3">
+    <header className="quiet-bar relative flex motion-safe:transition-opacity motion-safe:duration-300 h-12 shrink-0 items-center gap-2 px-3">
       <IconButton
         icon={sidebarOpen ? PanelLeftClose : PanelLeft}
         label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}

@@ -23,6 +23,7 @@ import { NoteLink } from "@/lib/editor/noteLinkExtension";
 import { Footnote } from "@/lib/editor/footnoteExtension";
 import { Comment } from "@/lib/editor/commentExtension";
 import { DashShortcuts } from "@/lib/editor/dashExtension";
+import { SmartTyping } from "@/lib/editor/typographyExtension";
 import { FindReplace } from "@/lib/editor/findExtension";
 import { NoteImage } from "@/lib/editor/noteImageExtension";
 import { collectPictures, imageFilesFrom, insertImages } from "@/lib/editor/imageNodes";
@@ -153,6 +154,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Footnote,
       Comment,
       DashShortcuts,
+      SmartTyping,
       FindReplace,
       NoteLinkSuggestion.configure({
         onChange: (state) => {
@@ -325,6 +327,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           } as CSSProperties}>
           <div className={cn("mx-auto w-full px-5 pt-10 sm:px-8 sm:pt-14", typewriter ? "pb-[55vh]" : "pb-32", WIDTH_CLASS[view.width])}>
             <input
+              data-note-title
               value={title}
               onChange={(e) => onTitleChange(e.target.value)}
               onKeyDown={(e) => {

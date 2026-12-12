@@ -168,7 +168,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
     // Floats at the bottom of the writing space. On a phone it is full width and sits above the keyboard.
     <div
       ref={rootRef}
-      className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center sm:px-4 sm:pb-4"
+      className="quiet-bar motion-safe:transition-opacity motion-safe:duration-300 pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center sm:px-4 sm:pb-4"
       style={{ bottom: Math.max(0, keyboard - 32) }}
     >
       {s.inTable && (

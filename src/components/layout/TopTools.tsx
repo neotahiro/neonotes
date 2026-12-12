@@ -24,6 +24,8 @@ interface TopToolsProps {
   onStartFocus: () => void;
   typewriter: boolean;
   onTypewriterChange: (on: boolean) => void;
+  quiet: boolean;
+  onQuietChange: (on: boolean) => void;
   timer: TimerApi;
   tags: string[];
   allTags: TagCount[];
@@ -34,7 +36,7 @@ interface TopToolsProps {
 }
 
 /** The find, tags, goal, focus and timer buttons in the top bar. Each opens a small panel underneath. */
-export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange, onStartFocus, typewriter, onTypewriterChange, timer, tags, allTags, onTagsChange, findOpen, onFind }: TopToolsProps) {
+export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange, onStartFocus, typewriter, onTypewriterChange, quiet, onQuietChange, timer, tags, allTags, onTagsChange, findOpen, onFind }: TopToolsProps) {
   const mod = useModKey();
   const [open, setOpen] = useState<Tool | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -88,6 +90,8 @@ export function TopTools({ hasNote, goal, words, onGoalChange, dim, onDimChange,
               disabled={!hasNote}
               typewriter={typewriter}
               onTypewriterChange={onTypewriterChange}
+              quiet={quiet}
+              onQuietChange={onQuietChange}
               onStart={() => { setOpen(null); onStartFocus(); }}
             />
           )}

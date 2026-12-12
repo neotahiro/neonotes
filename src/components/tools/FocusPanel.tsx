@@ -7,9 +7,11 @@ interface FocusPanelProps {
   disabled: boolean;
   typewriter: boolean;
   onTypewriterChange: (on: boolean) => void;
+  quiet: boolean;
+  onQuietChange: (on: boolean) => void;
 }
 
-export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange }: FocusPanelProps) {
+export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange, quiet, onQuietChange }: FocusPanelProps) {
   return (
     <div className="space-y-3">
       <div>
@@ -44,6 +46,15 @@ export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, on
             </span>
           </span>
           <input type="checkbox" checked={typewriter} onChange={(e) => onTypewriterChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+          <span>
+            Quiet while typing
+            <span className="block text-xs text-muted">
+              The sidebar, top bar and toolbar fade away while you write. They come back when you move the mouse, click or touch the screen.
+            </span>
+          </span>
+          <input type="checkbox" checked={quiet} onChange={(e) => onQuietChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
         </label>
       </div>
     </div>

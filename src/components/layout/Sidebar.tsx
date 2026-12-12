@@ -190,7 +190,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
       <aside
         aria-label="Documents"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-sidebar",
+          "quiet-bar fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-sidebar",
           resizing ? "transition-none" : "transition-all duration-200",
           "md:relative md:z-auto md:w-[var(--sb-w)]",
           open ? "translate-x-0" : "-translate-x-full md:translate-x-0 md:-ml-[var(--sb-w)]",

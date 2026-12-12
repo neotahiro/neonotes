@@ -13,12 +13,14 @@ import { TimerDoneDialog } from "@/components/tools/TimerDoneDialog";
 import { Editor } from "@/components/editor/Editor";
 import { NoticeBar } from "./NoticeBar";
 import { Sidebar } from "./Sidebar";
+import { useQuietTyping } from "@/hooks/useQuietTyping";
 import { TopBar } from "./TopBar";
 import { TopTools } from "./TopTools";
 import { StartScreen } from "./StartScreen";
 
 const DIM_KEY = "noenotes-focus-dim";
 const TYPEWRITER_KEY = "noenotes-typewriter";
+const QUIET_KEY = "noenotes-quiet";
 
 export function AppShell({ user }: { user: UserInfo }) {
   const ws = useWorkspace();
@@ -29,6 +31,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [dimOthers, setDimOthers] = useState(false);
   const [words, setWords] = useState(0);
   const [typewriter, setTypewriter] = useState(false);
+  const [quiet, setQuiet] = useState(true); // on unless switched off
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
@@ -39,12 +42,18 @@ export function AppShell({ user }: { user: UserInfo }) {
     try {
       setDimOthers(localStorage.getItem(DIM_KEY) === "1");
       setTypewriter(localStorage.getItem(TYPEWRITER_KEY) === "1");
+      setQuiet(localStorage.getItem(QUIET_KEY) !== "0");
     } catch { /* storage unavailable */ }
   }, []);
   const changeTypewriter = useCallback((on: boolean) => {
     setTypewriter(on);
     try { localStorage.setItem(TYPEWRITER_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
   }, []);
+  const changeQuiet = useCallback((on: boolean) => {
+    setQuiet(on);
+    try { localStorage.setItem(QUIET_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
+  }, []);
+  useQuietTyping(quiet && !focus);
   const changeDim = useCallback((dim: boolean) => {
     setDimOthers(dim);
     try { localStorage.setItem(DIM_KEY, dim ? "1" : "0"); } catch { /* storage unavailable */ }
@@ -166,6 +175,8 @@ export function AppShell({ user }: { user: UserInfo }) {
                 onStartFocus={() => setFocus(true)}
                 typewriter={typewriter}
                 onTypewriterChange={changeTypewriter}
+                quiet={quiet}
+                onQuietChange={changeQuiet}
                 timer={timer}
                 tags={activeTags}
                 allTags={tagIndex.all}

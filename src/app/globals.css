@@ -159,3 +159,7 @@ body { @apply bg-paper font-sans text-ink antialiased; }
   .caret { animation: none; }
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Quiet while typing: the bars fade while you write (see useQuietTyping) and return when the mouse moves or you touch the screen. */
+html[data-typing] .quiet-bar { opacity: 0.08; }
+html[data-typing] .quiet-bar:hover, html[data-typing] .quiet-bar:focus-within { opacity: 1; }
