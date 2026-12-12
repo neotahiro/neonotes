@@ -38,7 +38,8 @@ import { SlashMenuView } from "./SlashMenuView";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
 import { NoteLinkMenu } from "./NoteLinkMenu";
 import { TagChips } from "./TagChips";
-import { RightRail, type RailTab } from "./RightRail";
+import { createPortal } from "react-dom";
+import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
 import { ExportPanel, FootnoteTab, InsertPanel, TablePanel } from "./RailPanels";
 import type { ExportFormat } from "@/lib/export/exportNote";
@@ -93,6 +94,14 @@ interface EditorProps {
   slashMenu?: boolean;
   /** Saves this note as a file (used by the Export tab of the side panel). */
   onExport?: (format: ExportFormat) => void;
+  /** The right-hand side panel (it belongs to the page; the open tool draws itself inside it). */
+  railOpen?: boolean;
+  railView?: RailView;
+  /** Opens the panel on this tool, or closes it with null. */
+  onRail?: (tab: RailTab | null) => void;
+  /** Opens or closes the panel, remembering the tool it was on. */
+  onToggleRail?: () => void;
+  railHost?: HTMLElement | null;
   /** Called when a tag under the title is clicked. */
   onTagClick?: (tag: string) => void;
   /** Find and replace: whether the bar is open, how to close it, and a number that changes when Find is asked for again. */
@@ -101,7 +110,7 @@ interface EditorProps {
   onFindClose?: () => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, onExport, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, onExport, railOpen = false, railView = "menu", onRail, onToggleRail, railHost = null, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -132,7 +141,14 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const [slashDismissed, setSlashDismissed] = useState(false);
   const slashOn = useRef(slashMenu);
   slashOn.current = slashMenu;
-  const [panel, setPanel] = useState<RailTab | null>(null);
+  const panel: RailTab | null = railOpen && railView !== "menu" ? railView : null;
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+  const onRailRef = useRef(onRail);
+  onRailRef.current = onRail;
+  const setPanel = useCallback((next: RailTab | null | ((p: RailTab | null) => RailTab | null)) => {
+    onRailRef.current?.(typeof next === "function" ? next(panelRef.current) : next);
+  }, []);
 
   // Pictures: added from the toolbar, pasted, or dropped. The handlers below are made once, so they go through a ref.
   const addPicturesRef = useRef<(files: File[], at?: number) => void>(() => {});
@@ -344,8 +360,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   return (
     <main className={cn("flex min-h-0 flex-1 flex-col", focusMode && dimOthers && "focus-dim")}>
       {findOpen && editor && !focusMode && <FindBar editor={editor} focusSignal={findSignal} onClose={() => onFindClose?.()} />}
-      <div className="flex min-h-0 flex-1">
-      <div className="relative min-h-0 min-w-0 flex-1">
+      <div className="relative min-h-0 flex-1">
         <div ref={scroller} className="h-full overflow-y-auto" style={{
             "--zoom": view.zoom / 100,
             "--lh": spacing.lineHeight,
@@ -382,7 +397,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
             onCoveredChange={onCoveredChange}
             spacing={spacing}
             onSpacingChange={changeSpacing}
-            onMore={() => setPanel((p) => (p ? null : "format"))}
+            onMore={() => onToggleRail?.()}
             extra={{
               buttons: [
                 {
@@ -399,28 +414,29 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           />
         )}
       </div>
-      {editor && !focusMode && (
-        <RightRail tab={panel} onTab={setPanel}>
-          {panel === "format" && <FormatPanel editor={editor} spacing={spacing} onSpacingChange={changeSpacing} />}
-          {panel === "insert" && (
-            <InsertPanel
-              editor={editor}
-              notes={notes}
-              currentId={currentId ?? null}
-              onPicture={() => fileInput.current?.click()}
-              onFootnote={() => { addFootnote(); }}
-              onTable={() => setPanel("table")}
-            />
-          )}
-          {panel === "table" && <TablePanel editor={editor} />}
-          {panel === "comments" && <CommentsPanel editor={editor} activeId={activeComment} onActive={setActiveComment} />}
-          {panel === "footnote" && (
-            <FootnoteTab editor={editor} activeId={activeFootnote} onActive={setActiveFootnote} onAdd={addFootnote} onDone={() => undefined} />
-          )}
-          {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
-        </RightRail>
-      )}
-      </div>
+      {editor && !focusMode && railHost && panel &&
+        createPortal(
+          <>
+            {panel === "format" && <FormatPanel editor={editor} spacing={spacing} onSpacingChange={changeSpacing} />}
+            {panel === "insert" && (
+              <InsertPanel
+                editor={editor}
+                notes={notes}
+                currentId={currentId ?? null}
+                onPicture={() => fileInput.current?.click()}
+                onFootnote={() => { addFootnote(); }}
+                onTable={() => setPanel("table")}
+              />
+            )}
+            {panel === "table" && <TablePanel editor={editor} />}
+            {panel === "comments" && <CommentsPanel editor={editor} activeId={activeComment} onActive={setActiveComment} />}
+            {panel === "footnote" && (
+              <FootnoteTab editor={editor} activeId={activeFootnote} onActive={setActiveFootnote} onAdd={addFootnote} onDone={() => undefined} />
+            )}
+            {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
+          </>,
+          railHost,
+        )}
       <input
         ref={fileInput}
         type="file"

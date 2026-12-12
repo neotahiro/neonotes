@@ -16,7 +16,9 @@ import { Sidebar } from "./Sidebar";
 import { useQuietTyping } from "@/hooks/useQuietTyping";
 import { exportNote } from "@/lib/export/browser";
 import type { ExportFormat } from "@/lib/export/exportNote";
+import { RightSidebar } from "./RightSidebar";
 import { TopBar } from "./TopBar";
+import type { RailTab, RailView } from "@/components/editor/railTabs";
 import { TopTools } from "./TopTools";
 import { StartScreen } from "./StartScreen";
 
@@ -39,6 +41,11 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
+  // The right-hand side panel: open or closed, and which tool it is on (kept while it is closed).
+  const [right, setRight] = useState<{ open: boolean; view: RailView }>({ open: false, view: "menu" });
+  const [railHost, setRailHost] = useState<HTMLDivElement | null>(null);
+  const openRight = useCallback((tab: RailTab | null) => setRight((r) => (tab ? { open: true, view: tab } : { ...r, open: false })), []);
+  const toggleRight = useCallback(() => setRight((r) => ({ ...r, open: !r.open })), []);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const timer = useTimer();
   const picturesWaiting = useImageUploads();
@@ -181,6 +188,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             theme={theme}
             onToggleTheme={toggle}
             picturesWaiting={picturesWaiting}
+            onOpenRight={active && !right.open ? toggleRight : null}
             tools={
               <TopTools
                 hasNote={active !== null}
@@ -226,6 +234,11 @@ export function AppShell({ user }: { user: UserInfo }) {
             onExport={runExport}
             onWordCount={setWords}
             onTagClick={showTag}
+            railOpen={right.open}
+            railView={right.view}
+            onRail={openRight}
+            onToggleRail={toggleRight}
+            railHost={railHost}
             findOpen={findOpen}
             findSignal={findSignal}
             onFindClose={() => setFindOpen(false)}
@@ -240,6 +253,15 @@ export function AppShell({ user }: { user: UserInfo }) {
           <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} />
         )}
       </div>
+      {active && !focus && (
+        <RightSidebar
+          open={right.open}
+          view={right.view}
+          onView={(view) => setRight({ open: true, view })}
+          onClose={() => setRight((r) => ({ ...r, open: false }))}
+          host={setRailHost}
+        />
+      )}
       {focus && <FocusBar onExit={() => setFocus(false)} timer={timer} goal={goal} words={words} />}
       <TimerDoneDialog timer={timer} />
     </div>

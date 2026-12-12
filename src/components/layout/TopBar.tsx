@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { ChevronRight, PanelLeft, PanelLeftClose } from "lucide-react";
+import { ChevronRight, PanelLeft, PanelLeftClose, PanelRight } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { Theme } from "@/hooks/useTheme";
@@ -18,6 +18,8 @@ interface TopBarProps {
   onToggleTheme: () => void;
   /** The goal, focus and timer buttons. */
   tools?: ReactNode;
+  /** The right-hand side panel's button, shown while the panel is closed. Null when there is no note to use it with. */
+  onOpenRight?: (() => void) | null;
   /** Pictures still waiting to be saved to Google Drive. */
   picturesWaiting?: number;
 }
@@ -40,7 +42,7 @@ const tone: Record<SaveStatus, string> = {
   error: "text-danger",
 };
 
-export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, picturesWaiting = 0 }: TopBarProps) {
+export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, onOpenRight, picturesWaiting = 0 }: TopBarProps) {
   const mod = useModKey();
   return (
     <header className="quiet-bar relative flex motion-safe:transition-opacity motion-safe:duration-300 h-12 shrink-0 items-center gap-2 px-3">
@@ -85,6 +87,7 @@ export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, 
         </span>
       )}
       <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+      {onOpenRight && <IconButton icon={PanelRight} label="Show side panel" onClick={onOpenRight} className="max-sm:hidden" />}
     </header>
   );
 }
