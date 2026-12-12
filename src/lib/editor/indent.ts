@@ -17,7 +17,24 @@ export function cleanIndent(raw: unknown): number {
   return Number.isFinite(n) ? Math.min(INDENT_MAX, Math.max(0, Math.round(n))) : 0;
 }
 
+/** Special paragraph indents: "hanging" (first line out, the rest in, as APA reference lists need) and "first" (first line in). */
+export type IndentStyle = "none" | "hanging" | "first";
+
+export function cleanIndentStyle(raw: unknown): IndentStyle {
+  return raw === "hanging" || raw === "first" ? raw : "none";
+}
+
+/** Pressing the same special indent again turns it off. */
+export function toggleIndentStyle(current: IndentStyle, wanted: "hanging" | "first"): IndentStyle {
+  return current === wanted ? "none" : wanted;
+}
+
 /** CSS that gives each indent step its space. Used by the editor, printing and exported pages. */
 export function indentCss(scope: string): string {
-  return Array.from({ length: INDENT_MAX }, (_, i) => `${scope} [data-indent="${i + 1}"] { margin-left: ${(i + 1) * INDENT_STEP_EM}em; }`).join("\n");
+  const steps = Array.from({ length: INDENT_MAX }, (_, i) => `${scope} [data-indent="${i + 1}"] { margin-left: ${(i + 1) * INDENT_STEP_EM}em; }`);
+  return [
+    ...steps,
+    `${scope} [data-indent-style="hanging"] { padding-left: ${INDENT_STEP_EM}em; text-indent: -${INDENT_STEP_EM}em; }`,
+    `${scope} [data-indent-style="first"] { text-indent: ${INDENT_STEP_EM}em; }`,
+  ].join("\n");
 }

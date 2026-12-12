@@ -1,5 +1,5 @@
 import { Extension, type CommandProps, type Editor } from "@tiptap/core";
-import { cleanIndent, nextIndent } from "./indent";
+import { cleanIndent, cleanIndentStyle, nextIndent, toggleIndentStyle, type IndentStyle } from "./indent";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -7,6 +7,8 @@ declare module "@tiptap/core" {
       /** Pushes the paragraphs and headings in the selection one step in (list items are handled by the list). */
       increaseIndent: () => ReturnType;
       decreaseIndent: () => ReturnType;
+      /** Hanging indent (APA references) or first-line indent for the paragraphs in the selection. Again turns it off. */
+      toggleIndentStyle: (style: "hanging" | "first") => ReturnType;
     };
   }
 }
@@ -33,6 +35,16 @@ export const Indent = Extension.create({
           },
         },
       },
+      {
+        types: ["paragraph"],
+        attributes: {
+          indentStyle: {
+            default: "none",
+            parseHTML: (el) => cleanIndentStyle(el.getAttribute("data-indent-style")),
+            renderHTML: (attrs) => (attrs.indentStyle && attrs.indentStyle !== "none" ? { "data-indent-style": String(attrs.indentStyle) } : {}),
+          },
+        },
+      },
     ];
   },
 
@@ -56,7 +68,25 @@ export const Indent = Extension.create({
       if (changed && dispatch) dispatch(tr);
       return changed;
     };
-    return { increaseIndent: change(1), decreaseIndent: change(-1) };
+    const style = (wanted: "hanging" | "first") => ({ state, dispatch }: CommandProps) => {
+      const { from, to } = state.selection;
+      const targets: { pos: number; attrs: Record<string, unknown>; style: IndentStyle }[] = [];
+      state.doc.nodesBetween(from, to, (node, pos) => {
+        if (node.type.name !== "paragraph") return true;
+        if (LIST_ITEMS.includes(state.doc.resolve(pos).parent.type.name)) return false;
+        targets.push({ pos, attrs: node.attrs, style: cleanIndentStyle(node.attrs.indentStyle) });
+        return false;
+      });
+      if (!targets.length) return false;
+      const next = toggleIndentStyle(targets[0].style, wanted);
+      if (dispatch) {
+        const tr = state.tr;
+        for (const t of targets) tr.setNodeMarkup(t.pos, undefined, { ...t.attrs, indentStyle: next });
+        dispatch(tr);
+      }
+      return true;
+    };
+    return { increaseIndent: change(1), decreaseIndent: change(-1), toggleIndentStyle: style };
   },
 
   addKeyboardShortcuts() {

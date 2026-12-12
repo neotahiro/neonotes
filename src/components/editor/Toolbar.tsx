@@ -3,19 +3,16 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, AlignVerticalSpaceAround, Bold, Ellipsis, Heading1, Heading2, Heading3, Highlighter, Indent, Italic,
-  Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Minus, Outdent, Pilcrow, Quote, Redo2, Strikethrough, Table as TableIcon, Type, Underline, Undo2,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Ellipsis, Highlighter, Indent, Italic,
+  Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Outdent, Quote, Redo2, Strikethrough, Type, Underline, Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { runIndent } from "@/lib/editor/indentExtension";
 import { toHex } from "@/lib/editor/palette";
 import { FontPanel, HighlightPanel, TextColorPanel } from "./FormatPanels";
 import { IconButton } from "@/components/ui/IconButton";
 import { useModKey } from "@/hooks/useModKey";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
-import { StylePanel } from "./StylePanel";
-import { SpacingPanel } from "./SpacingPanel";
 import type { Spacing } from "@/lib/editor/spacing";
 
 /** Returns a safe address, or null if it can't be used. Only http, https and mailto are allowed. */
@@ -28,7 +25,7 @@ function parseUrl(raw: string): string | null {
 
 type FormatPanel = "font" | "color" | "highlight";
 
-const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line max-sm:hidden" />;
+const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
 /** Extra buttons (and the panel they open) supplied by the editor, such as "Link to note". */
 export interface ToolbarExtra {
@@ -40,7 +37,7 @@ export interface ToolbarExtra {
 /** One group of tools. On a narrow screen the groups wrap onto more rows instead of scrolling sideways. */
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-0.5">
+    <div role="group" aria-label={label} className="flex shrink-0 items-center gap-0.5">
       {children}
     </div>
   );
@@ -60,16 +57,15 @@ interface ToolbarProps {
   onCoveredChange?: (px: number) => void;
   spacing: Spacing;
   onSpacingChange: (next: Spacing) => void;
+  /** Phone only: opens the side panel as a sheet. */
+  onMore?: () => void;
 }
 
-export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChange }: ToolbarProps) {
+export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCoveredChange }: ToolbarProps) {
   const mod = useModKey();
   const keyboard = useKeyboardInset();
   const [linkOpen, setLinkOpen] = useState(false);
-  const [styleOpen, setStyleOpen] = useState(false);
-  const [spacingOpen, setSpacingOpen] = useState(false);
   const [fmt, setFmt] = useState<FormatPanel | null>(null);
-  const [moreAnchor, setMoreAnchor] = useState<DOMRect | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const extraRef = useRef(extra);
   extraRef.current = extra;
@@ -129,8 +125,6 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
     setLinkValue(existing);
     setLinkError("");
     setHasTarget(!editor.state.selection.empty || editor.isActive("link"));
-    setStyleOpen(false);
-    setSpacingOpen(false);
     setFmt(null);
     extraRef.current?.onClose();
     setLinkOpen(true);
@@ -167,11 +161,11 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
     return () => window.removeEventListener("keydown", onKey);
   }, [editor, openLink]);
 
-  // The style and spacing panels close when you click or tap anywhere outside them, or press Escape.
-  const panelOpen = styleOpen || spacingOpen || fmt !== null || Boolean(extra?.panel);
+  // The font and colour panels close when you click or tap anywhere outside them, or press Escape.
+  const panelOpen = fmt !== null || Boolean(extra?.panel);
   useEffect(() => {
     if (!panelOpen) return;
-    const close = () => { setStyleOpen(false); setSpacingOpen(false); setFmt(null); extraRef.current?.onClose(); };
+    const close = () => { setFmt(null); extraRef.current?.onClose(); };
     const onPointerDown = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) close();
     };
@@ -186,49 +180,15 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
 
   const toggleFmt = (which: FormatPanel) => {
     setLinkOpen(false);
-    setStyleOpen(false);
-    setSpacingOpen(false);
     extraRef.current?.onClose();
     setFmt((f) => (f === which ? null : which));
   };
 
-  const togglePanel = (which: "style" | "spacing") => {
-    setLinkOpen(false);
-    setFmt(null);
-    extraRef.current?.onClose();
-    setStyleOpen(which === "style" ? (o) => !o : false);
-    setSpacingOpen(which === "spacing" ? (o) => !o : false);
-  };
-
   const closeAll = () => {
     setLinkOpen(false);
-    setStyleOpen(false);
-    setSpacingOpen(false);
     setFmt(null);
   };
   const comments = extra?.buttons.find((b) => b.id === "comments");
-  // Until the side panel arrives, the tools that left the bar are here.
-  const viaExtra = (id: string): MenuItem[] => {
-    const b = extra?.buttons.find((x) => x.id === id);
-    return b ? [{ kind: "item", label: b.label, icon: b.icon, onSelect: () => { closeAll(); b.onClick(); } }] : [];
-  };
-  const moreItems: MenuItem[] = [
-    { kind: "heading", label: "Text" },
-    { kind: "item", label: "Paragraph", icon: Pilcrow, onSelect: () => chain().setParagraph().run() },
-    { kind: "item", label: "Heading 1", icon: Heading1, onSelect: () => chain().toggleHeading({ level: 1 }).run() },
-    { kind: "item", label: "Heading 2", icon: Heading2, onSelect: () => chain().toggleHeading({ level: 2 }).run() },
-    { kind: "item", label: "Heading 3", icon: Heading3, onSelect: () => chain().toggleHeading({ level: 3 }).run() },
-    { kind: "item", label: "Text size…", icon: Type, onSelect: () => togglePanel("style") },
-    { kind: "item", label: "Spacing…", icon: AlignVerticalSpaceAround, onSelect: () => togglePanel("spacing") },
-    { kind: "separator" },
-    { kind: "heading", label: "Insert" },
-    { kind: "item", label: "Table", icon: TableIcon, onSelect: () => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-    { kind: "item", label: "Divider", icon: Minus, onSelect: () => chain().setHorizontalRule().run() },
-    ...viaExtra("picture"),
-    ...viaExtra("notelink"),
-    ...viaExtra("footnote"),
-  ];
-
   return (
     // Floats at the bottom of the writing space. On a phone it is full width and sits above the keyboard.
     <div
@@ -268,22 +228,6 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
           {fmt === "font" && <FontPanel editor={editor} onDone={() => setFmt(null)} />}
           {fmt === "color" && <TextColorPanel editor={editor} onDone={() => setFmt(null)} />}
           {fmt === "highlight" && <HighlightPanel editor={editor} onDone={() => setFmt(null)} />}
-        </div>
-      )}
-      {styleOpen && (
-        <div
-          onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto max-h-[45vh] w-full overflow-y-auto border-t border-line bg-sidebar px-3 py-3 sm:mb-2 sm:w-[26rem] sm:max-w-full sm:rounded-xl sm:border sm:shadow-lg"
-        >
-          <StylePanel editor={editor} />
-        </div>
-      )}
-      {spacingOpen && (
-        <div
-          onMouseDown={(e) => e.preventDefault()}
-          className="pointer-events-auto max-h-[45vh] w-full overflow-y-auto border-t border-line bg-sidebar px-3 py-3 sm:mb-2 sm:w-[26rem] sm:max-w-full sm:rounded-xl sm:border sm:shadow-lg"
-        >
-          <SpacingPanel spacing={spacing} onChange={onSpacingChange} />
         </div>
       )}
       {linkOpen && (
@@ -330,7 +274,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
         role="toolbar"
         aria-label="Formatting"
         onMouseDown={(e) => e.preventDefault()}
-        className="pointer-events-auto flex w-full flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 border-t border-line bg-paper px-2 py-1.5 sm:w-auto sm:max-w-full sm:rounded-xl sm:border sm:bg-paper/95 sm:px-3 sm:shadow-lg sm:shadow-black/10 sm:backdrop-blur"
+        className="pointer-events-auto flex w-full flex-nowrap items-center justify-start gap-x-0.5 overflow-x-auto border-t border-line bg-paper px-2 py-1.5 sm:w-auto sm:max-w-full sm:flex-wrap sm:justify-center sm:overflow-visible sm:rounded-xl sm:border sm:bg-paper/95 sm:px-3 sm:shadow-lg sm:shadow-black/10 sm:backdrop-blur"
       >
         <Group label="History">
           <IconButton size="lg" icon={Undo2} label="Undo" shortcut={`${mod}+Z`} disabled={!s.canUndo} onClick={() => chain().undo().run()} />
@@ -376,9 +320,13 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onCoveredChan
           )}
         </Group>
         <Divider />
-        <IconButton size="lg" icon={Ellipsis} label="More" active={moreAnchor !== null} onClick={(e) => setMoreAnchor(e.currentTarget.getBoundingClientRect())} />
+        {onMore && (
+          <>
+            <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line sm:hidden" />
+            <IconButton size="lg" icon={Ellipsis} label="More: all text options and tools" onClick={() => { closeAll(); onMore(); }} className="sm:hidden" />
+          </>
+        )}
       </div>
-      {moreAnchor && <Menu anchor={moreAnchor} label="More tools" items={moreItems} onClose={() => setMoreAnchor(null)} />}
     </div>
   );
 }

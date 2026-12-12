@@ -223,6 +223,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             dimOthers={dimOthers}
             typewriter={typewriter}
             slashMenu={slash}
+            onExport={runExport}
             onWordCount={setWords}
             onTagClick={showTag}
             findOpen={findOpen}

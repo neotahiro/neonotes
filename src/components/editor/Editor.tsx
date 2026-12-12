@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Asterisk, FileSymlink, ImagePlus, Loader2, MessageSquarePlus } from "lucide-react";
+import { Loader2, MessageSquarePlus } from "lucide-react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
@@ -32,13 +32,16 @@ import { ImageViewerContext } from "./imageViewer";
 import { ImageLightbox } from "./ImageLightbox";
 import { NoteLinkSuggestion, type NoteLinkSuggestState } from "@/lib/editor/noteLinkSuggestion";
 import { Indent } from "@/lib/editor/indentExtension";
+import { Caption } from "@/lib/editor/captionExtension";
 import { SlashMenu, type SlashState } from "@/lib/editor/slashExtension";
 import { SlashMenuView } from "./SlashMenuView";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
 import { NoteLinkMenu } from "./NoteLinkMenu";
 import { TagChips } from "./TagChips";
-import { NoteLinkPicker } from "./NoteLinkPicker";
-import { FootnotePanel } from "./FootnotePanel";
+import { RightRail, type RailTab } from "./RightRail";
+import { FormatPanel } from "./FormatPanel";
+import { ExportPanel, FootnoteTab, InsertPanel, TablePanel } from "./RailPanels";
+import type { ExportFormat } from "@/lib/export/exportNote";
 import { FootnoteList } from "./FootnoteList";
 import { CommentsPanel } from "./CommentsPanel";
 import { FindBar } from "./FindBar";
@@ -88,6 +91,8 @@ interface EditorProps {
   typewriter?: boolean;
   /** The "/" menu for inserting blocks. On unless switched off. */
   slashMenu?: boolean;
+  /** Saves this note as a file (used by the Export tab of the side panel). */
+  onExport?: (format: ExportFormat) => void;
   /** Called when a tag under the title is clicked. */
   onTagClick?: (tag: string) => void;
   /** Find and replace: whether the bar is open, how to close it, and a number that changes when Find is asked for again. */
@@ -96,7 +101,7 @@ interface EditorProps {
   onFindClose?: () => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, onExport, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -127,7 +132,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const [slashDismissed, setSlashDismissed] = useState(false);
   const slashOn = useRef(slashMenu);
   slashOn.current = slashMenu;
-  const [panel, setPanel] = useState<"notelink" | "footnote" | "comments" | null>(null);
+  const [panel, setPanel] = useState<RailTab | null>(null);
 
   // Pictures: added from the toolbar, pasted, or dropped. The handlers below are made once, so they go through a ref.
   const addPicturesRef = useRef<(files: File[], at?: number) => void>(() => {});
@@ -144,7 +149,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     immediatelyRender: false,
     content: initial.html,
     extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
+      StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
       Underline,
       Link.configure({
         openOnClick: false,
@@ -166,6 +171,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Comment,
       DashShortcuts,
       Indent,
+      Caption,
       SmartTyping,
       FindReplace,
       SlashMenu.configure({
@@ -239,9 +245,8 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     onUpdate: ({ editor: e }) => onContentChange(joinSettings(e.getHTML(), settingsRef.current)),
   });
 
-  const toggleFootnote = () => {
+  const addFootnote = () => {
     if (!editor) return;
-    if (panel === "footnote") { setPanel(null); return; }
     // On an existing marker, edit it. Otherwise add a new one just after the cursor or selection.
     let id: string | null = editor.isActive("footnote") ? (editor.getAttributes("footnote").id as string) : null;
     if (!id) {
@@ -339,7 +344,8 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   return (
     <main className={cn("flex min-h-0 flex-1 flex-col", focusMode && dimOthers && "focus-dim")}>
       {findOpen && editor && !focusMode && <FindBar editor={editor} focusSignal={findSignal} onClose={() => onFindClose?.()} />}
-      <div className="relative min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1">
+      <div className="relative min-h-0 min-w-0 flex-1">
         <div ref={scroller} className="h-full overflow-y-auto" style={{
             "--zoom": view.zoom / 100,
             "--lh": spacing.lineHeight,
@@ -376,18 +382,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
             onCoveredChange={onCoveredChange}
             spacing={spacing}
             onSpacingChange={changeSpacing}
+            onMore={() => setPanel((p) => (p ? null : "format"))}
             extra={{
               buttons: [
-                { id: "picture", icon: ImagePlus, label: "Picture", active: addingPictures, onClick: () => fileInput.current?.click() },
-                {
-                  id: "notelink",
-                  icon: FileSymlink,
-                  label: "Link to note",
-                  shortcut: "[[",
-                  active: panel === "notelink",
-                  onClick: () => setPanel((p) => (p === "notelink" ? null : "notelink")),
-                },
-                { id: "footnote", icon: Asterisk, label: "Footnote", active: panel === "footnote", onClick: toggleFootnote },
                 {
                   id: "comments",
                   icon: MessageSquarePlus,
@@ -396,18 +393,33 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                   onClick: () => setPanel((p) => (p === "comments" ? null : "comments")),
                 },
               ],
-              panel:
-                panel === "notelink" ? (
-                  <NoteLinkPicker editor={editor} notes={notes} currentId={currentId ?? null} onDone={() => setPanel(null)} />
-                ) : panel === "footnote" && activeFootnote ? (
-                  <FootnotePanel editor={editor} id={activeFootnote} onDone={() => setPanel(null)} />
-                ) : panel === "comments" ? (
-                  <CommentsPanel editor={editor} activeId={activeComment} onActive={setActiveComment} />
-                ) : null,
-              onClose: () => setPanel(null),
+              panel: null,
+              onClose: () => undefined,
             }}
           />
         )}
+      </div>
+      {editor && !focusMode && (
+        <RightRail tab={panel} onTab={setPanel}>
+          {panel === "format" && <FormatPanel editor={editor} spacing={spacing} onSpacingChange={changeSpacing} />}
+          {panel === "insert" && (
+            <InsertPanel
+              editor={editor}
+              notes={notes}
+              currentId={currentId ?? null}
+              onPicture={() => fileInput.current?.click()}
+              onFootnote={() => { addFootnote(); }}
+              onTable={() => setPanel("table")}
+            />
+          )}
+          {panel === "table" && <TablePanel editor={editor} />}
+          {panel === "comments" && <CommentsPanel editor={editor} activeId={activeComment} onActive={setActiveComment} />}
+          {panel === "footnote" && (
+            <FootnoteTab editor={editor} activeId={activeFootnote} onActive={setActiveFootnote} onAdd={addFootnote} onDone={() => undefined} />
+          )}
+          {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
+        </RightRail>
+      )}
       </div>
       <input
         ref={fileInput}

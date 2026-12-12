@@ -202,3 +202,13 @@ html[data-typing] .quiet-bar:hover, html[data-typing] .quiet-bar:focus-within { 
 #print-root [data-indent="6"] { margin-left: 12em; }
 #print-root [data-indent="7"] { margin-left: 14em; }
 #print-root [data-indent="8"] { margin-left: 16em; }
+
+/* Heading 4 and Caption. */
+.editor-prose h4 { font-size: 1.1em; line-height: 1.45; font-weight: 600; margin-top: 1.3em; }
+.editor-prose p[data-caption] { font-size: 0.875em; color: var(--muted); }
+#print-root p[data-caption] { font-size: 10pt; color: #555; }
+/* Hanging and first-line indents on paragraphs. */
+.editor-prose [data-indent-style="hanging"] { padding-left: 2em; text-indent: -2em; }
+.editor-prose [data-indent-style="first"] { text-indent: 2em; }
+#print-root [data-indent-style="hanging"] { padding-left: 2em; text-indent: -2em; }
+#print-root [data-indent-style="first"] { text-indent: 2em; }
