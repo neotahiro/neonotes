@@ -125,7 +125,7 @@ export function FootnoteTab({ editor, activeId, onActive, onAdd, onDone }: { edi
   );
 }
 
-const EXPORT_ICONS: Record<ExportFormat, LucideIcon> = { pdf: Printer, md: FileText, txt: FileText, html: Globe };
+const EXPORT_ICONS: Record<ExportFormat, LucideIcon> = { docx: FileText, pdf: Printer, md: FileText, txt: FileText, html: Globe };
 
 /** Save this note as a file. */
 export function ExportPanel({ onExport }: { onExport: (format: ExportFormat) => void }) {

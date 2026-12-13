@@ -1,6 +1,8 @@
 "use client";
 import { noteHtml } from "../backup/layout";
 import { downloadBlob, fetchImageForBackup } from "../backup/browser";
+import { noteToDocx, pictureIds, type DocxImage } from "./docx";
+import { sniffImage } from "../images/codec";
 import { exportFileName, standalonePage, textExport, type ExportFormat } from "./exportNote";
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -34,6 +36,43 @@ async function printNote(note: { name: string; content: string }): Promise<strin
   return page && page.missing ? `${page.missing} picture${page.missing === 1 ? "" : "s"} couldn’t be loaded and may be missing.` : null;
 }
 
+/** A picture in a form Word accepts: PNG and JPEG are used as they are, anything else (WebP, GIF) is redrawn as a PNG. */
+async function wordPicture(bytes: Uint8Array): Promise<DocxImage | null> {
+  const mime = sniffImage(bytes);
+  if (!mime) return null;
+  const blob = new Blob([bytes], { type: mime });
+  const bitmap = await createImageBitmap(blob);
+  try {
+    if (mime === "image/png" || mime === "image/jpeg") {
+      return { bytes, ext: mime === "image/png" ? "png" : "jpeg", width: bitmap.width, height: bitmap.height };
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#ffffff"; // transparent areas become white, as they would on paper
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+    const png = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    return png ? { bytes: new Uint8Array(await png.arrayBuffer()), ext: "png", width: bitmap.width, height: bitmap.height } : null;
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function exportWord(note: { name: string; content: string }): Promise<string | null> {
+  const images = new Map<string, DocxImage>();
+  for (const id of pictureIds(note.content)) {
+    const found = await fetchImageForBackup(id).catch(() => null);
+    const pic = found ? await wordPicture(found.bytes).catch(() => null) : null;
+    if (pic) images.set(id, pic);
+  }
+  const { blob, missingImages } = noteToDocx(note, images);
+  downloadBlob(blob, exportFileName(note.name, "docx"));
+  return missingImages ? `${missingImages} picture${missingImages === 1 ? "" : "s"} couldn’t be loaded and were left out.` : null;
+}
+
 /** Exports one note. Returns a short message when something needs the person's attention, otherwise null. */
 export async function exportNote(format: ExportFormat, note: { name: string; content: string }): Promise<string | null> {
   if (format === "md" || format === "txt") {
@@ -41,6 +80,7 @@ export async function exportNote(format: ExportFormat, note: { name: string; con
     downloadBlob(new Blob(["﻿", textExport(note, format)], { type }), exportFileName(note.name, format));
     return null;
   }
+  if (format === "docx") return exportWord(note);
   if (format === "pdf") return printNote(note);
   const { html, missing } = await standalonePage(note, fetchImageForBackup);
   downloadBlob(new Blob([html], { type: "text/html;charset=utf-8" }), exportFileName(note.name, "html"));

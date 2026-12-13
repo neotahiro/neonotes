@@ -2,9 +2,10 @@ import { safeName, imageIdsIn, noteHtml } from "../backup/layout";
 import { sniffImage } from "../images/codec";
 import { noteToText } from "./noteText";
 
-export type ExportFormat = "md" | "txt" | "html" | "pdf";
+export type ExportFormat = "md" | "txt" | "html" | "pdf" | "docx";
 
 export const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
+  { id: "docx", label: "Word (.docx)" },
   { id: "pdf", label: "PDF (print)" },
   { id: "md", label: "Markdown (.md)" },
   { id: "txt", label: "Plain text (.txt)" },
