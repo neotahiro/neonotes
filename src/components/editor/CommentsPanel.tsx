@@ -38,6 +38,13 @@ function Card({ editor, comment, active }: { editor: Editor; comment: CommentInf
             maxLength={MAX_COMMENT_LENGTH}
             rows={3}
             aria-label="Comment text"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.altKey || e.ctrlKey || e.metaKey) && draft.trim()) {
+                e.preventDefault();
+                updateComment(editor, comment.id, { text: draft.trim() });
+                setEditing(false);
+              }
+            }}
             className="w-full resize-y rounded-md border border-line-strong bg-paper px-2 py-1.5 text-sm outline-none focus-visible:border-accent"
           />
           <div className="flex justify-end gap-1">
@@ -131,8 +138,14 @@ export function CommentsPanel({ editor, activeId, onActive }: CommentsPanelProps
             onChange={(e) => setDraft(e.target.value)}
             maxLength={MAX_COMMENT_LENGTH}
             rows={2}
-            placeholder="Write a comment"
+            placeholder="Write a comment (Alt + Enter to add)"
             aria-label="New comment"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.altKey || e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                add();
+              }
+            }}
             className="w-full resize-y rounded-md border border-line-strong bg-paper px-2 py-1.5 text-sm outline-none focus-visible:border-accent"
           />
           <div className="flex justify-end">
@@ -140,6 +153,7 @@ export function CommentsPanel({ editor, activeId, onActive }: CommentsPanelProps
               type="button"
               disabled={!draft.trim()}
               onClick={add}
+              title="Alt + Enter"
               className="h-8 rounded-md bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               Comment

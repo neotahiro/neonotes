@@ -21,8 +21,8 @@ export interface WritingRecord {
   days: Record<string, Record<string, number>>;
   /** Milestone id to the day it was reached, or "earlier" for ones already reached when tracking began. */
   achieved: Record<string, string>;
-  /** True once milestones that were already met at the start have been marked "earlier". */
-  baselined: boolean;
+  /** Which version of the milestone list has had its already-met milestones marked "earlier" (so new milestones never fire as a pile). */
+  baseline: number;
   settings: RecordSettings;
 }
 
@@ -30,7 +30,7 @@ export const EARLIER = "earlier";
 export const DEFAULT_SETTINGS: RecordSettings = { dailyGoal: 300, weeklyDays: 5, celebrate: true, at: 0 };
 export const GOAL_LIMITS = { dailyGoal: [10, 20000], weeklyDays: [1, 7] } as const;
 
-export const emptyRecord = (): WritingRecord => ({ v: 1, days: {}, achieved: {}, baselined: false, settings: { ...DEFAULT_SETTINGS } });
+export const emptyRecord = (): WritingRecord => ({ v: 1, days: {}, achieved: {}, baseline: 0, settings: { ...DEFAULT_SETTINGS } });
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -57,7 +57,7 @@ export function sanitizeRecord(raw: unknown): WritingRecord {
       if (/^[a-z]+-\d+$/.test(id) && typeof when === "string" && (when === EARLIER || DAY_RE.test(when))) out.achieved[id] = when;
     }
   }
-  out.baselined = r.baselined === true;
+  out.baseline = typeof r.baseline === "number" && Number.isFinite(r.baseline) ? Math.max(0, Math.floor(r.baseline)) : r.baselined === true ? 1 : 0;
   const s = r.settings as Record<string, unknown> | undefined;
   if (s && typeof s === "object") {
     out.settings = {
@@ -90,7 +90,7 @@ export function mergeRecords(a: WritingRecord, b: WritingRecord): WritingRecord 
       if (had === undefined || (had === EARLIER && when !== EARLIER) || (when !== EARLIER && had !== EARLIER && when < had)) out.achieved[id] = when;
     }
   }
-  out.baselined = a.baselined || b.baselined;
+  out.baseline = Math.max(a.baseline, b.baseline);
   out.settings = b.settings.at > a.settings.at ? { ...b.settings } : { ...a.settings };
   return trim(out);
 }
@@ -245,12 +245,26 @@ export function heatmap(totals: DayTotals, today: Date, goal: number, weeks = 53
 
 // ---------- milestones ----------
 
+/** Raise this when milestones are added: ones already met at that point are marked "earlier" instead of being announced. */
+export const MILESTONE_VERSION = 2;
+
+/** What is counted across all the notes (the record itself only knows about days). */
+export interface NoteStats {
+  words: number;
+  notes: number;
+  longestNote: number;
+  tags: number;
+  footnotes: number;
+}
+
+export const NO_STATS: NoteStats = { words: 0, notes: 0, longestNote: 0, tags: 0, footnotes: 0 };
+
 export interface Milestone {
   id: string;
-  kind: "words" | "streak";
-  target: number;
+  group: string;
   title: string;
   detail: string;
+  target: number;
   /** Progress towards the target right now. */
   current: number;
   /** Reached now, or recorded as reached before. */
@@ -259,50 +273,121 @@ export interface Milestone {
   when: string | null;
 }
 
-export const WORD_MILESTONES = [1000, 10000, 50000, 100000] as const;
-export const STREAK_MILESTONES = [3, 7, 10, 30] as const;
+export const MILESTONE_GROUPS: { id: string; title: string }[] = [
+  { id: "words", title: "Total words" },
+  { id: "streak", title: "Writing streaks" },
+  { id: "days", title: "Days of writing" },
+  { id: "bigday", title: "Big days" },
+  { id: "goaldays", title: "Daily goal" },
+  { id: "notes", title: "Notes" },
+  { id: "longnote", title: "Long reads" },
+  { id: "tags", title: "Tags" },
+  { id: "footnotes", title: "Footnotes" },
+  { id: "habits", title: "Habits" },
+];
+
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-/** Every milestone with its progress. `totalWords` is the number of words across all the notes. */
-export function milestones(rec: WritingRecord, totalWords: number, today: Date): Milestone[] {
+const WORD_FLAVOUR: Record<number, string> = {
+  500: "About a page and a half.",
+  1000: "Your first thousand.",
+  2500: "A good magazine feature.",
+  5000: "A short story.",
+  10000: "A novelette’s worth.",
+  25000: "A short novel, or a couple of thesis chapters.",
+  50000: "A full novel, longer than The Great Gatsby.",
+  75000: "A proper book, longer than most novels.",
+  100000: "Longer than Nineteen Eighty-Four.",
+  250000: "More than two thick novels.",
+  500000: "Closing in on the length of War and Peace.",
+  1000000: "A million words.",
+};
+const STREAK_FLAVOUR: Record<number, string> = { 7: "A full week.", 14: "A fortnight.", 30: "A whole month.", 100: "A hundred days.", 365: "A whole year." };
+
+/** Weekends (a Saturday and the Sunday after it) with writing on both days. */
+function weekendsWritten(totals: DayTotals): number {
+  let n = 0;
+  for (const key of totals.keys()) {
+    const [y, m, d] = key.split("-").map(Number);
+    const date = new Date(y, m - 1, d);
+    if (date.getDay() === 6 && totals.has(dayKey(addDays(date, 1)))) n++;
+  }
+  return n;
+}
+
+/** Times you started writing again after at least a week without it. */
+function comebacks(totals: DayTotals): number {
+  const days = [...totals.keys()].sort();
+  let n = 0;
+  for (let i = 1; i < days.length; i++) {
+    const [y1, m1, d1] = days[i - 1].split("-").map(Number);
+    const [y2, m2, d2] = days[i].split("-").map(Number);
+    const gap = Math.round((new Date(y2, m2 - 1, d2).getTime() - new Date(y1, m1 - 1, d1).getTime()) / 86_400_000);
+    if (gap >= 8) n++;
+  }
+  return n;
+}
+
+/** Every milestone with its progress. */
+export function milestones(rec: WritingRecord, stats: NoteStats, today: Date): Milestone[] {
   const totals = dayTotals(rec);
   const streak = currentStreak(totals, today);
   const longest = longestStreak(totals);
+  const best = bestDay(totals)?.words ?? 0;
+  const goalDays = [...totals.values()].filter((w) => w >= rec.settings.dailyGoal).length;
   const out: Milestone[] = [];
-  for (const target of WORD_MILESTONES) {
-    const id = `words-${target}`;
+  const add = (group: string, target: number, title: string, detail: string, current: number, reachedNow: boolean, idPrefix = group) => {
+    const id = `${idPrefix}-${target}`;
     const when = rec.achieved[id] ?? null;
-    out.push({
-      id, kind: "words", target, current: totalWords, when,
-      title: `${fmt(target)} words`,
-      detail: `Write ${fmt(target)} words across all your notes.`,
-      reached: totalWords >= target || when !== null,
-    });
+    out.push({ id, group, title, detail, target, current, when, reached: reachedNow || when !== null });
+  };
+  for (const t of [500, 1000, 2500, 5000, 10000, 25000, 50000, 75000, 100000, 250000, 500000, 1000000]) {
+    add("words", t, `${fmt(t)} words`, `Write ${fmt(t)} words across all your notes. ${WORD_FLAVOUR[t]}`, stats.words, stats.words >= t);
   }
-  for (const target of STREAK_MILESTONES) {
-    const id = `streak-${target}`;
-    const when = rec.achieved[id] ?? null;
-    out.push({
-      id, kind: "streak", target, current: streak, when,
-      title: `${target}-day streak`,
-      detail: `Write on ${target} days in a row.`,
-      reached: longest >= target || when !== null,
-    });
+  for (const t of [3, 7, 10, 14, 21, 30, 50, 100, 200, 365]) {
+    add("streak", t, `${t}-day streak`, `Write on ${t} days in a row.${STREAK_FLAVOUR[t] ? ` ${STREAK_FLAVOUR[t]}` : ""}`, streak, longest >= t);
   }
+  for (const t of [10, 25, 50, 100, 200, 365]) {
+    add("days", t, `${t} writing days`, `Write on ${t} different days, not necessarily in a row.`, totals.size, totals.size >= t);
+  }
+  for (const t of [500, 1000, 2500, 5000]) {
+    add("bigday", t, `${fmt(t)} words in a day`, `Write ${fmt(t)} words in a single day.`, best, best >= t);
+  }
+  for (const t of [1, 10, 30, 100]) {
+    add("goaldays", t, t === 1 ? "Goal met" : `Goal met ${t} times`, `Reach your daily word goal on ${t === 1 ? "a day" : `${t} days`}.`, goalDays, goalDays >= t);
+  }
+  for (const t of [10, 25, 50, 100, 250]) {
+    add("notes", t, `${t} notes`, `Have ${t} notes.`, stats.notes, stats.notes >= t);
+  }
+  for (const t of [1000, 5000, 10000]) {
+    add("longnote", t, `A ${fmt(t)}-word note`, `Write a single note of ${fmt(t)} words.`, stats.longestNote, stats.longestNote >= t);
+  }
+  for (const t of [5, 20]) {
+    add("tags", t, `${t} tags`, `Use ${t} different tags.`, stats.tags, stats.tags >= t);
+  }
+  for (const t of [25, 100]) {
+    add("footnotes", t, `${t} footnotes`, `Add ${t} footnotes across your notes. A careful scholar.`, stats.footnotes, stats.footnotes >= t);
+  }
+  const weekends = weekendsWritten(totals);
+  add("habits", 1, "Weekend writer", "Write on a Saturday and the Sunday after it.", weekends, weekends >= 1, "weekend");
+  const back = comebacks(totals);
+  add("habits", 1, "Welcome back", "Start writing again after a break of a week or more.", back, back >= 1, "comeback");
   return out;
 }
 
 /**
- * Marks milestones as reached. The very first time, anything already met is marked "earlier" (so opening the app
- * does not fire a pile of celebrations); after that, newly met ones get today's date and are returned so they can be announced.
+ * Marks milestones as reached. When the milestone list has grown (or on the very first run), anything already met is
+ * marked "earlier", so opening the app does not fire a pile of celebrations. After that, newly met ones get today's
+ * date and are returned so they can be announced.
  */
 export function recordAchievements(rec: WritingRecord, list: Milestone[], today: Date): { record: WritingRecord; announce: Milestone[] } {
   const met = list.filter((m) => m.reached && rec.achieved[m.id] === undefined);
-  if (!met.length && rec.baselined) return { record: rec, announce: [] };
+  const rebaseline = rec.baseline < MILESTONE_VERSION;
+  if (!met.length && !rebaseline) return { record: rec, announce: [] };
   const achieved = { ...rec.achieved };
   const date = dayKey(today);
-  for (const m of met) achieved[m.id] = rec.baselined ? date : EARLIER;
-  return { record: { ...rec, achieved, baselined: true }, announce: rec.baselined ? met : [] };
+  for (const m of met) achieved[m.id] = rebaseline ? EARLIER : date;
+  return { record: { ...rec, achieved, baseline: MILESTONE_VERSION }, announce: rebaseline ? [] : met };
 }
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

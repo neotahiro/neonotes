@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Trophy, X } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { useWritingRecord } from "@/hooks/useWritingRecord";
-import { useTotalWords } from "@/hooks/useTotalWords";
+import { useNoteStats } from "@/hooks/useNoteStats";
 import {
-  GOAL_LIMITS, bestDay, currentStreak, dayTotals, daysWrittenThisWeek, formatDay, heatmap, longestStreak, milestones, updateSettings,
+  GOAL_LIMITS, MILESTONE_GROUPS, bestDay, currentStreak, dayTotals, daysWrittenThisWeek, formatDay, heatmap, longestStreak, milestones, updateSettings,
   wordsThisWeek, wordsWithPrefix, EARLIER, type Milestone,
 } from "@/lib/stats/record";
 import { dayKey } from "@/lib/stats/activity";
@@ -18,6 +18,7 @@ interface Props {
   onClose: () => void;
 }
 
+const NONE: WorkspaceNode[] = [];
 const n = (v: number) => v.toLocaleString("en-US");
 const STATUS_TEXT = {
   local: "Saved on this device.",
@@ -62,7 +63,8 @@ function MilestoneRow({ m }: { m: Milestone }) {
 /** Writing progress: a year of writing at a glance, your goals, and the milestones you have reached. */
 export function WritingProgress({ open, nodes, onClose }: Props) {
   const { record, status, update, syncNow } = useWritingRecord();
-  const total = useTotalWords(open ? nodes : [], 0);
+  const stats = useNoteStats(open ? nodes : NONE, 0);
+  const [show, setShow] = useState<"all" | "reached" | "todo">("all");
   const [tab, setTab] = useState<"overview" | "milestones">("overview");
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -82,7 +84,7 @@ export function WritingProgress({ open, nodes, onClose }: Props) {
   const totals = useMemo(() => dayTotals(record), [record]);
   const { dailyGoal, weeklyDays, celebrate } = record.settings;
   const columns = useMemo(() => heatmap(totals, new Date(), dailyGoal), [totals, dailyGoal]);
-  const list = useMemo(() => milestones(record, total, new Date()), [record, total]);
+  const list = useMemo(() => milestones(record, stats, new Date()), [record, stats]);
   if (!open) return null;
 
   const month = todayKey.slice(0, 7);
@@ -189,15 +191,30 @@ export function WritingProgress({ open, nodes, onClose }: Props) {
             </div>
           ) : (
             <div className="space-y-5">
-              <p className="text-sm text-muted">
-                {list.filter((m) => m.reached).length} of {list.length} reached. Total words count everything in your notes.
-              </p>
-              {(["words", "streak"] as const).map((kind) => (
-                <section key={kind} aria-label={kind === "words" ? "Word milestones" : "Streak milestones"}>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{kind === "words" ? "Total words" : "Writing streaks"}</h3>
-                  <ul className="space-y-2">{list.filter((m) => m.kind === kind).map((m) => <MilestoneRow key={m.id} m={m} />)}</ul>
-                </section>
-              ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted">{list.filter((m) => m.reached).length} of {list.length} reached.</p>
+                <div role="group" aria-label="Show" className="flex gap-1 rounded-lg bg-hover p-0.5 text-xs">
+                  {([["all", "All"], ["reached", "Reached"], ["todo", "Not yet"]] as const).map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={show === id} onClick={() => setShow(id)} className={cn("rounded-md px-2.5 py-1", show === id ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>{label}</button>
+                  ))}
+                </div>
+              </div>
+              {MILESTONE_GROUPS.map((g) => {
+                const all = list.filter((m) => m.group === g.id);
+                const shown = all.filter((m) => (show === "all" ? true : show === "reached" ? m.reached : !m.reached));
+                if (!shown.length) return null;
+                return (
+                  <section key={g.id} aria-label={g.title}>
+                    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
+                      {g.title} <span className="font-normal normal-case tracking-normal">· {all.filter((m) => m.reached).length} of {all.length}</span>
+                    </h3>
+                    <ul className="space-y-2">{shown.map((m) => <MilestoneRow key={m.id} m={m} />)}</ul>
+                  </section>
+                );
+              })}
+              {show !== "all" && !list.some((m) => (show === "reached" ? m.reached : !m.reached)) && (
+                <p className="text-sm text-muted">{show === "reached" ? "Nothing reached yet. Keep writing." : "You have reached every milestone."}</p>
+              )}
             </div>
           )}
         </div>

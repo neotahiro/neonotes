@@ -3,25 +3,25 @@ import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { useWritingRecord } from "@/hooks/useWritingRecord";
-import { useTotalWords } from "@/hooks/useTotalWords";
+import { useNoteStats } from "@/hooks/useNoteStats";
 import { milestones, recordAchievements } from "@/lib/stats/record";
 
 /** Keeps the milestone list up to date and shows a short message when a new one is reached (unless celebrations are off). Draws nothing otherwise. */
 export function MilestoneWatcher({ nodes, disabled }: { nodes: WorkspaceNode[]; disabled?: boolean }) {
   const { record, ready, update } = useWritingRecord();
-  const total = useTotalWords(nodes);
+  const stats = useNoteStats(nodes);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     // Wait for the first sync, so a milestone another device already marked is not announced again, and for a real word count.
-    if (!ready || total === 0) return;
+    if (!ready || stats.words === 0) return;
     const now = new Date();
-    const { record: next, announce } = recordAchievements(record, milestones(record, total, now), now);
+    const { record: next, announce } = recordAchievements(record, milestones(record, stats, now), now);
     if (next === record) return;
     // Work from the newest copy, so words written in the meantime are not overwritten.
-    update((cur) => recordAchievements(cur, milestones(cur, total, now), now).record);
+    update((cur) => recordAchievements(cur, milestones(cur, stats, now), now).record);
     if (announce.length && record.settings.celebrate) setMessage(announce.map((m) => m.title).join(", "));
-  }, [ready, total, record, update]);
+  }, [ready, stats, record, update]);
 
   useEffect(() => {
     if (!message) return;
