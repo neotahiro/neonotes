@@ -21,6 +21,7 @@ import { TopBar } from "./TopBar";
 import type { RailTab, RailView } from "@/components/editor/railTabs";
 import { TopTools } from "./TopTools";
 import { StartScreen } from "./StartScreen";
+import { SearchPalette } from "./SearchPalette";
 
 const DIM_KEY = "noenotes-focus-dim";
 const TYPEWRITER_KEY = "noenotes-typewriter";
@@ -39,6 +40,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [quiet, setQuiet] = useState(false); // off unless switched on
   const [slash, setSlash] = useState(true); // on unless switched off
   const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
   // The right-hand side panel: open or closed, and which tool it is on (kept while it is closed).
@@ -94,6 +96,21 @@ export function AppShell({ user }: { user: UserInfo }) {
       if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
         e.preventDefault();
         setSidebarOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Search across all notes: Ctrl/⌘ + Shift + F anywhere, or Ctrl/⌘ + K when the cursor is not in a note (there it makes a link).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const inNote = !!(document.activeElement as HTMLElement | null)?.closest?.(".ProseMirror");
+      if ((key === "f" && e.shiftKey) || (key === "k" && !e.shiftKey && !inNote)) {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -188,6 +205,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             theme={theme}
             onToggleTheme={toggle}
             picturesWaiting={picturesWaiting}
+            onSearch={() => setSearchOpen(true)}
             onOpenRight={active && !right.open ? toggleRight : null}
             tools={
               <TopTools
@@ -264,6 +282,7 @@ export function AppShell({ user }: { user: UserInfo }) {
       )}
       {focus && <FocusBar onExit={() => setFocus(false)} timer={timer} goal={goal} words={words} />}
       <TimerDoneDialog timer={timer} />
+      <SearchPalette open={searchOpen} nodes={ws.nodes} onClose={() => setSearchOpen(false)} onOpenNote={(id) => ws.select(id)} />
     </div>
   );
 }
