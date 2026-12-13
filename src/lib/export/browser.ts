@@ -40,7 +40,7 @@ async function printNote(note: { name: string; content: string }): Promise<strin
 async function wordPicture(bytes: Uint8Array): Promise<DocxImage | null> {
   const mime = sniffImage(bytes);
   if (!mime) return null;
-  const blob = new Blob([bytes], { type: mime });
+  const blob = new Blob([bytes as BlobPart], { type: mime });
   const bitmap = await createImageBitmap(blob);
   try {
     if (mime === "image/png" || mime === "image/jpeg") {
