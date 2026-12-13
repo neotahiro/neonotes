@@ -1,28 +1,16 @@
-import { addWords, emptyLog, parseLog, type ActivityLog } from "./activity";
-
 export const ACTIVITY_KEY = "noenotes-activity";
 
-let log: ActivityLog | null = null;
-let timer: ReturnType<typeof setTimeout> | undefined;
-
-function load(): ActivityLog {
-  if (log) return log;
-  try { log = parseLog(localStorage.getItem(ACTIVITY_KEY)); } catch { log = emptyLog(); }
-  return log;
-}
-
-function save() {
-  timer = undefined;
-  try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(load())); } catch { /* private mode: the record just isn't kept */ }
-}
-
-/** Notes that `words` more words were written now. Saved a moment later, and when the page is closed. */
-export function recordWords(words: number): void {
-  const next = addWords(load(), words, new Date());
-  if (next === log) return;
-  log = next;
-  if (timer === undefined) {
-    timer = setTimeout(save, 2000);
-    if (typeof window !== "undefined") window.addEventListener("pagehide", save, { once: true });
+/** The per-device daily counts kept by the previous version, so nothing recorded so far is lost. Null when there are none. */
+export function readLegacyDays(): Record<string, number> | null {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_KEY);
+    if (!raw) return null;
+    const days = (JSON.parse(raw) as { days?: Record<string, unknown> }).days;
+    if (!days || typeof days !== "object") return null;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(days)) if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
   }
 }

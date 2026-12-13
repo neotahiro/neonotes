@@ -23,6 +23,8 @@ import { TopTools } from "./TopTools";
 import { StartScreen } from "./StartScreen";
 import { SearchPalette } from "./SearchPalette";
 import { TemplatePicker } from "./TemplatePicker";
+import { WritingProgress } from "./WritingProgress";
+import { MilestoneWatcher } from "./MilestoneWatcher";
 import { cleanForTemplate, fromBuiltin, fromUserTemplate, templatesFolder, TEMPLATE_FOLDER_NAME } from "@/lib/templates/templates";
 import { uid } from "@/lib/utils";
 import type { WorkspaceNode } from "@/lib/types";
@@ -45,6 +47,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [slash, setSlash] = useState(true); // on unless switched off
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(false);
   // The template list; the new note goes in this folder (null: top level).
   const [templates, setTemplates] = useState<{ parentId: string | null } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -229,6 +232,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             onToggleTheme={toggle}
             picturesWaiting={picturesWaiting}
             onSearch={() => setSearchOpen(true)}
+            onProgress={() => setProgressOpen(true)}
             onOpenRight={active && !right.open ? toggleRight : null}
             tools={
               <TopTools
@@ -293,7 +297,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             }}
           />
         ) : (
-          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} />
+          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} onProgress={() => setProgressOpen(true)} />
         )}
       </div>
       {active && !focus && (
@@ -307,6 +311,8 @@ export function AppShell({ user }: { user: UserInfo }) {
       )}
       {focus && <FocusBar onExit={() => setFocus(false)} timer={timer} goal={goal} words={words} />}
       <TimerDoneDialog timer={timer} />
+      <WritingProgress open={progressOpen} nodes={ws.nodes} onClose={() => setProgressOpen(false)} />
+      <MilestoneWatcher nodes={ws.nodes} disabled={focus} />
       <TemplatePicker
         open={templates !== null}
         nodes={ws.nodes}

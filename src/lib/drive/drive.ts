@@ -53,16 +53,16 @@ export async function driveRequest<T>(token: string, path: string, init: Request
   return (await send(token, `${API}${path}`, init)).json() as Promise<T>;
 }
 
-function multipart(metadata: object, content: string) {
+function multipart(metadata: object, content: string, mime: string = DOC_MIME) {
   const boundary = `noenotes${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
   const body =
     `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-    `--${boundary}\r\nContent-Type: ${DOC_MIME}; charset=UTF-8\r\n\r\n${content}\r\n--${boundary}--`;
+    `--${boundary}\r\nContent-Type: ${mime}; charset=UTF-8\r\n\r\n${content}\r\n--${boundary}--`;
   return { body, contentType: `multipart/related; boundary=${boundary}` };
 }
 
-async function upload<T>(token: string, path: string, method: "POST" | "PATCH", metadata: object, content: string) {
-  const mp = multipart(metadata, content);
+async function upload<T>(token: string, path: string, method: "POST" | "PATCH", metadata: object, content: string, mime: string = DOC_MIME) {
+  const mp = multipart(metadata, content, mime);
   const res = await send(token, `${UPLOAD}${path}`, { method, body: mp.body, headers: { "Content-Type": mp.contentType } });
   return (await res.json()) as T;
 }
@@ -332,4 +332,41 @@ export async function emptyTrash(token: string): Promise<number> {
     removed += results.filter((r) => r.status === "fulfilled").length;
   }
   return removed;
+}
+
+// ---------- the writing record ----------
+// One small JSON file in the app's folder. It is not tagged as a note, so it never shows up in the note list.
+
+const RECORD_NAME = "writing-record.json";
+const RECORD_MIME = "application/json";
+
+async function findRecordFile(token: string, rootId: string): Promise<string | null> {
+  const q = `trashed=false and '${rootId}' in parents and appProperties has { key='noenotes' and value='record' }`;
+  const found = await driveRequest<{ files: DriveFile[] }>(
+    token,
+    `/files?${new URLSearchParams({ q, fields: "files(id)", orderBy: "createdTime", pageSize: "1", spaces: "drive" })}`,
+  );
+  return found.files[0]?.id ?? null;
+}
+
+/** The saved writing record as text, or null when none has been saved yet. */
+export async function readRecord(token: string, rootId: string): Promise<string | null> {
+  const id = await findRecordFile(token, rootId);
+  return id ? getContent(token, id) : null;
+}
+
+export async function writeRecord(token: string, rootId: string, content: string): Promise<void> {
+  const id = await findRecordFile(token, rootId);
+  if (id) {
+    await upload<DriveFile>(token, `/files/${id}?uploadType=multipart&fields=id`, "PATCH", {}, content, RECORD_MIME);
+    return;
+  }
+  await upload<DriveFile>(
+    token,
+    "/files?uploadType=multipart&fields=id",
+    "POST",
+    { name: RECORD_NAME, parents: [rootId], appProperties: { noenotes: "record" } },
+    content,
+    RECORD_MIME,
+  );
 }

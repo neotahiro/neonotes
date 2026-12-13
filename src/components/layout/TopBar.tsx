@@ -1,6 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
-import { ChevronRight, PanelLeft, PanelLeftClose, PanelRight, Search } from "lucide-react";
+import { CalendarDays, ChevronRight, PanelLeft, PanelLeftClose, PanelRight, Search } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { Theme } from "@/hooks/useTheme";
@@ -22,6 +22,8 @@ interface TopBarProps {
   onOpenRight?: (() => void) | null;
   /** Opens the search across all notes. */
   onSearch?: () => void;
+  /** Opens the writing progress page. */
+  onProgress?: () => void;
   /** Pictures still waiting to be saved to Google Drive. */
   picturesWaiting?: number;
 }
@@ -44,7 +46,7 @@ const tone: Record<SaveStatus, string> = {
   error: "text-danger",
 };
 
-export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, onOpenRight, onSearch, picturesWaiting = 0 }: TopBarProps) {
+export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, theme, onToggleTheme, tools, onOpenRight, onSearch, onProgress, picturesWaiting = 0 }: TopBarProps) {
   const mod = useModKey();
   return (
     <header className="quiet-bar relative flex motion-safe:transition-opacity motion-safe:duration-300 h-12 shrink-0 items-center gap-2 px-3">
@@ -55,6 +57,7 @@ export function TopBar({ sidebarOpen, onToggleSidebar, crumbs, status, onRetry, 
         onClick={onToggleSidebar}
       />
       {onSearch && <IconButton icon={Search} label="Search all notes" shortcut={`${mod}+Shift+F`} onClick={onSearch} />}
+      {onProgress && <IconButton icon={CalendarDays} label="Writing progress" onClick={onProgress} />}
       <nav aria-label="Location" className="min-w-0 flex-1">
         <ol className="flex min-w-0 items-center gap-1 text-sm">
           {crumbs.map((crumb, i) => {

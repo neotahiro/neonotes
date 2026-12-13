@@ -1,0 +1,207 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Trophy, X } from "lucide-react";
+import type { WorkspaceNode } from "@/lib/types";
+import { useWritingRecord } from "@/hooks/useWritingRecord";
+import { useTotalWords } from "@/hooks/useTotalWords";
+import {
+  GOAL_LIMITS, bestDay, currentStreak, dayTotals, daysWrittenThisWeek, formatDay, heatmap, longestStreak, milestones, updateSettings,
+  wordsThisWeek, wordsWithPrefix, EARLIER, type Milestone,
+} from "@/lib/stats/record";
+import { dayKey } from "@/lib/stats/activity";
+import { cn } from "@/lib/utils";
+import { Heatmap, HeatLegend } from "./Heatmap";
+
+interface Props {
+  open: boolean;
+  nodes: WorkspaceNode[];
+  onClose: () => void;
+}
+
+const n = (v: number) => v.toLocaleString("en-US");
+const STATUS_TEXT = {
+  local: "Saved on this device.",
+  syncing: "Syncing with Google Drive…",
+  synced: "Shared across your devices through Google Drive.",
+  offline: "Saved on this device. It will sync when you are back online.",
+  signin: "Sign in again to share this across your devices.",
+} as const;
+
+function Bar({ value, max, label }: { value: number; max: number; label: string }) {
+  const pct = Math.min(100, Math.round((value / Math.max(1, max)) * 100));
+  return (
+    <div role="progressbar" aria-label={label} aria-valuenow={Math.min(value, max)} aria-valuemin={0} aria-valuemax={max} className="h-2 overflow-hidden rounded-full bg-hover">
+      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+function MilestoneRow({ m }: { m: Milestone }) {
+  const when = m.when === EARLIER ? "Reached before tracking began" : m.when ? `Reached ${formatDay(m.when)}` : m.reached ? "Reached" : null;
+  return (
+    <li className="flex items-start gap-3 rounded-lg border border-line px-3 py-3">
+      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", m.reached ? "bg-accent-soft text-accent" : "bg-hover text-muted")}>
+        <Trophy className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{m.title}</p>
+        <p className="text-xs text-muted">{m.detail}</p>
+        {m.reached ? (
+          <p className="mt-1 text-xs text-accent">{when}</p>
+        ) : (
+          <div className="mt-2 space-y-1">
+            <Bar value={m.current} max={m.target} label={`${m.title} progress`} />
+            <p className="text-xs text-muted">{n(m.current)} of {n(m.target)}</p>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** Writing progress: a year of writing at a glance, your goals, and the milestones you have reached. */
+export function WritingProgress({ open, nodes, onClose }: Props) {
+  const { record, status, update, syncNow } = useWritingRecord();
+  const total = useTotalWords(open ? nodes : [], 0);
+  const [tab, setTab] = useState<"overview" | "milestones">("overview");
+  const [picked, setPicked] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setTab("overview");
+    setPicked(null);
+    void syncNow(); // bring in what the other devices wrote
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const today = new Date();
+  const todayKey = dayKey(today);
+  const totals = useMemo(() => dayTotals(record), [record]);
+  const { dailyGoal, weeklyDays, celebrate } = record.settings;
+  const columns = useMemo(() => heatmap(totals, new Date(), dailyGoal), [totals, dailyGoal]);
+  const list = useMemo(() => milestones(record, total, new Date()), [record, total]);
+  if (!open) return null;
+
+  const month = todayKey.slice(0, 7);
+  const best = bestDay(totals);
+  const doneToday = totals.get(todayKey) ?? 0;
+  const pickedDay = picked ?? todayKey;
+  const tile = (label: string, value: string, sub?: string) => (
+    <div className="rounded-lg border border-line px-3 py-2.5">
+      <p className="text-xl font-semibold tabular-nums">{value}</p>
+      <p className="text-xs text-muted">{label}</p>
+      {sub && <p className="text-[11px] text-muted">{sub}</p>}
+    </div>
+  );
+  const input = "h-9 w-24 rounded-lg border border-line bg-paper px-2 text-sm tabular-nums";
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-center sm:p-4 sm:pt-[6vh]">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-labelledby="wp-title" className="relative flex h-dvh w-full max-w-3xl flex-col bg-paper shadow-xl sm:h-auto sm:max-h-[88dvh] sm:rounded-xl sm:border sm:border-line">
+        <div className="flex items-center justify-between gap-3 px-5 pt-4">
+          <h2 id="wp-title" className="font-serif text-xl font-semibold">Writing progress</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-2 text-muted hover:bg-hover hover:text-ink">
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
+        <div role="tablist" aria-label="Writing progress" className="flex gap-1 border-b border-line px-4 pt-2">
+          {(["overview", "milestones"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={cn("-mb-px border-b-2 px-3 py-2 text-sm capitalize", tab === t ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink")}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {tab === "overview" ? (
+            <div className="space-y-6">
+              <section aria-label="Your year">
+                <Heatmap columns={columns} selected={picked} onSelect={(d) => setPicked(d)} />
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm" aria-live="polite">
+                    <span className="font-medium">{formatDay(pickedDay)}</span>
+                    <span className="text-muted"> · {n(totals.get(pickedDay) ?? 0)} words</span>
+                  </p>
+                  <HeatLegend />
+                </div>
+              </section>
+
+              <section className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Totals">
+                {tile("Current streak", `${currentStreak(totals, today)} ${currentStreak(totals, today) === 1 ? "day" : "days"}`)}
+                {tile("Longest streak", `${longestStreak(totals)} ${longestStreak(totals) === 1 ? "day" : "days"}`)}
+                {tile("Best day", best ? n(best.words) : "–", best ? formatDay(best.day) : undefined)}
+                {tile("This week", n(wordsThisWeek(totals, today)))}
+                {tile("This month", n(wordsWithPrefix(totals, month)))}
+                {tile("This year", n(wordsWithPrefix(totals, todayKey.slice(0, 4))))}
+              </section>
+
+              <section aria-label="Goals" className="space-y-4 rounded-xl border border-line p-4">
+                <h3 className="text-sm font-semibold">Goals</h3>
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span>Today</span>
+                    <span className="tabular-nums text-muted">{n(doneToday)} of {n(dailyGoal)} words</span>
+                  </div>
+                  <Bar value={doneToday} max={dailyGoal} label="Words today" />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-baseline justify-between text-sm">
+                    <span>This week</span>
+                    <span className="tabular-nums text-muted">{daysWrittenThisWeek(totals, today)} of {weeklyDays} days written</span>
+                  </div>
+                  <Bar value={daysWrittenThisWeek(totals, today)} max={weeklyDays} label="Days written this week" />
+                </div>
+                <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-t border-line pt-3">
+                  <label className="text-xs text-muted">
+                    <span className="mb-1 block">Daily goal (words)</span>
+                    <input
+                      type="number" inputMode="numeric" className={input} min={GOAL_LIMITS.dailyGoal[0]} max={GOAL_LIMITS.dailyGoal[1]} step={50}
+                      defaultValue={dailyGoal} key={`dg${dailyGoal}`}
+                      onBlur={(e) => { const v = Number(e.target.value); if (v > 0 && v !== dailyGoal) update((r) => updateSettings(r, { dailyGoal: v })); else e.target.value = String(dailyGoal); }}
+                    />
+                  </label>
+                  <label className="text-xs text-muted">
+                    <span className="mb-1 block">Writing days per week</span>
+                    <select className={input} value={weeklyDays} onChange={(e) => update((r) => updateSettings(r, { weeklyDays: Number(e.target.value) }))}>
+                      {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 pb-2 text-sm">
+                    <input type="checkbox" checked={celebrate} onChange={(e) => update((r) => updateSettings(r, { celebrate: e.target.checked }))} className="h-4 w-4 accent-[var(--accent)]" />
+                    Celebrate milestones
+                  </label>
+                </div>
+              </section>
+              <p className="text-xs text-muted">
+                Words are counted as you add them; deleting doesn’t count, and a big paste doesn’t either. The record starts from when this feature was installed. {STATUS_TEXT[status]}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <p className="text-sm text-muted">
+                {list.filter((m) => m.reached).length} of {list.length} reached. Total words count everything in your notes.
+              </p>
+              {(["words", "streak"] as const).map((kind) => (
+                <section key={kind} aria-label={kind === "words" ? "Word milestones" : "Streak milestones"}>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{kind === "words" ? "Total words" : "Writing streaks"}</h3>
+                  <ul className="space-y-2">{list.filter((m) => m.kind === kind).map((m) => <MilestoneRow key={m.id} m={m} />)}</ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

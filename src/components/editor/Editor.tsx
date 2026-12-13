@@ -54,7 +54,7 @@ import { uid } from "@/lib/utils";
 import { Toolbar } from "./Toolbar";
 import { countWords } from "@/lib/editor/wordCount";
 import { wordsWritten } from "@/lib/stats/activity";
-import { recordWords } from "@/lib/stats/activityStore";
+import { recordWords } from "@/lib/stats/recordStore";
 import { joinSettings, splitSettings } from "@/lib/editor/noteSettings";
 import { applyCovered, makeMargin, makeThreshold } from "@/lib/editor/scrollAvoid";
 import { useTypewriter } from "@/hooks/useTypewriter";
