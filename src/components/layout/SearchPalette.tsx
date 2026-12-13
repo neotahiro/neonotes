@@ -1,10 +1,12 @@
 "use client";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Pin, Search, X } from "lucide-react";
+import { Bookmark, Pin, Search, X } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { folderOptions } from "@/lib/tree";
 import { NO_FILTERS, buildRecords, searchNotes, tagsOf, type MatchPlace, type Modified, type SearchFilters, type SearchRecord } from "@/lib/search/search";
-import { cn } from "@/lib/utils";
+import { usePrefs } from "@/hooks/usePrefs";
+import { addSearch, isPlainSearch, liveSearches, removeSearch } from "@/lib/prefs/prefs";
+import { cn, uid } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -45,6 +47,9 @@ export function SearchPalette({ open, nodes, onClose, onOpenNote }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const cache = useRef(new Map<string, { key: string; record: SearchRecord }>());
   const deferred = useDeferredValue(query);
+  const { prefs, update } = usePrefs();
+  const saved = useMemo(() => liveSearches(prefs), [prefs]);
+  const [naming, setNaming] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -67,6 +72,7 @@ export function SearchPalette({ open, nodes, onClose, onOpenNote }: Props) {
   }, [open, records, nodes, deferred, filters, typed, filtering]);
 
   useEffect(() => setActive(0), [deferred, filters]);
+  useEffect(() => { if (!open) setNaming(null); }, [open]);
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [active, hits]);
@@ -84,6 +90,19 @@ export function SearchPalette({ open, nodes, onClose, onOpenNote }: Props) {
     else if (e.key === "Enter" && hits[active] && (e.target as HTMLElement).tagName !== "SELECT") { e.preventDefault(); pick(hits[active].record.id); }
   };
   const set = (patch: Partial<SearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  const canSave = !isPlainSearch(query, filters);
+  const saveSearch = () => {
+    if (naming === null) return;
+    const id = uid();
+    update((p) => addSearch(p, id, naming, query, filters, Date.now()));
+    setNaming(null);
+    input.current?.focus();
+  };
+  const applySaved = (s: { query: string; filters: SearchFilters }) => {
+    setQuery(s.query);
+    setFilters(s.filters);
+    input.current?.focus();
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center sm:p-4 sm:pt-[8vh]" onKeyDown={onKey}>
@@ -144,11 +163,58 @@ export function SearchPalette({ open, nodes, onClose, onOpenNote }: Props) {
               Clear filters
             </button>
           )}
+          {canSave && naming === null && (
+            <button
+              type="button"
+              onClick={() => setNaming(query.trim().slice(0, 40))}
+              className="ml-auto inline-flex h-8 items-center gap-1 rounded-md border border-line px-2 text-xs text-muted hover:bg-hover hover:text-ink"
+            >
+              <Bookmark className="h-3.5 w-3.5" strokeWidth={1.75} /> Save search
+            </button>
+          )}
         </div>
+        {naming !== null && (
+          <form
+            className="flex items-center gap-2 border-b border-line px-3 py-2"
+            onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); saveSearch(); }}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setNaming(null); } else if (e.key === "Enter") e.stopPropagation(); }}
+          >
+            <input
+              autoFocus
+              value={naming}
+              onChange={(e) => setNaming(e.target.value)}
+              maxLength={80}
+              placeholder="Name this search"
+              aria-label="Name for this saved search"
+              className="h-8 min-w-0 flex-1 rounded-md border border-line bg-paper px-2 text-sm"
+            />
+            <button type="submit" className="h-8 rounded-md bg-accent px-3 text-xs text-paper">Save</button>
+            <button type="button" onClick={() => setNaming(null)} className="h-8 rounded-md px-2 text-xs text-muted hover:bg-hover hover:text-ink">Cancel</button>
+          </form>
+        )}
 
         <p className="px-4 pt-2 text-xs text-muted" aria-live="polite">
           {typed || filtering ? `${hits.length}${hits.length >= 60 ? "+" : ""} note${hits.length === 1 ? "" : "s"} found` : "Recent notes. Type to search titles, text, tags, folders and comments."}
         </p>
+
+        {saved.length > 0 && !typed && !filtering && (
+          <div className="border-b border-line px-3 pb-2 pt-1">
+            <h3 className="pb-1 text-xs font-medium uppercase tracking-wide text-muted">Saved searches</h3>
+            <ul className="flex flex-wrap gap-1.5">
+              {saved.map((s) => (
+                <li key={s.id} className="inline-flex items-center rounded-full border border-line bg-raised text-sm">
+                  <button type="button" onClick={() => applySaved(s)} className="inline-flex items-center gap-1 rounded-l-full py-1 pl-2.5 pr-1.5 hover:bg-hover" title={s.query || "Filters only"}>
+                    <Bookmark className="h-3 w-3 text-muted" strokeWidth={1.75} aria-hidden />
+                    <span className="max-w-[12rem] truncate">{s.name}</span>
+                  </button>
+                  <button type="button" aria-label={`Remove saved search ${s.name}`} onClick={() => update((p) => removeSearch(p, s.id, Date.now()))} className="rounded-r-full py-1 pl-1 pr-2 text-muted hover:bg-hover hover:text-ink">
+                    <X className="h-3 w-3" strokeWidth={1.75} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <ul ref={list} role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto p-2">
           {hits.map((h, i) => {

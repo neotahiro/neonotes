@@ -370,3 +370,39 @@ export async function writeRecord(token: string, rootId: string, content: string
     RECORD_MIME,
   );
 }
+
+// ---------- personal settings (your dictionary words and saved searches) ----------
+// Same idea as the writing record: one small JSON file, not tagged as a note.
+
+const PREFS_NAME = "preferences.json";
+
+async function findPrefsFile(token: string, rootId: string): Promise<string | null> {
+  const q = `trashed=false and '${rootId}' in parents and appProperties has { key='noenotes' and value='prefs' }`;
+  const found = await driveRequest<{ files: DriveFile[] }>(
+    token,
+    `/files?${new URLSearchParams({ q, fields: "files(id)", orderBy: "createdTime", pageSize: "1", spaces: "drive" })}`,
+  );
+  return found.files[0]?.id ?? null;
+}
+
+/** The saved settings as text, or null when none have been saved yet. */
+export async function readPrefs(token: string, rootId: string): Promise<string | null> {
+  const id = await findPrefsFile(token, rootId);
+  return id ? getContent(token, id) : null;
+}
+
+export async function writePrefs(token: string, rootId: string, content: string): Promise<void> {
+  const id = await findPrefsFile(token, rootId);
+  if (id) {
+    await upload<DriveFile>(token, `/files/${id}?uploadType=multipart&fields=id`, "PATCH", {}, content, RECORD_MIME);
+    return;
+  }
+  await upload<DriveFile>(
+    token,
+    "/files?uploadType=multipart&fields=id",
+    "POST",
+    { name: PREFS_NAME, parents: [rootId], appProperties: { noenotes: "prefs" } },
+    content,
+    RECORD_MIME,
+  );
+}

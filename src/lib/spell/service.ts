@@ -1,11 +1,13 @@
 import { createChecker, type Checker } from "./checker";
+import { personalWords, withPersonalWords } from "../prefs/prefs";
+import { getPrefs, startPrefsSync, subscribe as subscribePrefs, updatePrefs } from "../prefs/prefsStore";
 
 /**
- * The one spell checker the app shares: it loads the word list once, remembers the on/off switch and keeps the
- * personal dictionary on this device (localStorage), then tells whoever is listening when something changes.
+ * The one spell checker the app shares: it loads the word list once, remembers the on/off switch on this device and
+ * keeps the personal dictionary in the synced settings (so it follows you between devices), then tells whoever is
+ * listening when something changes.
  */
 export const SPELL_KEY = "noenotes-spell";
-export const DICT_KEY = "noenotes-dictionary";
 export const DICT_URL = "/dict/en-us-1.txt";
 
 type Listener = () => void;
@@ -40,21 +42,27 @@ export function setEnabled(on: boolean): void {
   notify();
 }
 
+let personalFor: unknown = null;
+let personalList: string[] = [];
+
+/** Your own words, from the synced settings. The same array is returned until the settings change. */
 export function getPersonal(): string[] {
-  if (personal) return personal;
-  try {
-    const raw = localStorage.getItem(DICT_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    personal = Array.isArray(list) ? parseWords(list.filter((x) => typeof x === "string").join("\n")) : [];
-  } catch { personal = []; }
-  return personal;
+  const p = getPrefs();
+  if (personalFor !== p) { personalFor = p; personalList = personalWords(p); }
+  return personalList;
 }
 
 export function setPersonal(words: string[]): void {
-  personal = parseWords(words.join("\n"));
-  try { localStorage.setItem(DICT_KEY, JSON.stringify(personal)); } catch { /* not remembered */ }
-  checker?.setPersonal(personal);
-  notify();
+  updatePrefs((p) => withPersonalWords(p, parseWords(words.join("\n")), Date.now()));
+}
+
+// When the words change (typed here, or arriving from another device) the checker learns them and listeners refresh.
+let watching = false;
+function watchWords() {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  startPrefsSync();
+  subscribePrefs(() => { checker?.setPersonal(getPersonal()); notify(); });
 }
 
 export function addWord(word: string): void {
@@ -72,6 +80,7 @@ export function getChecker(): Checker | null {
 
 /** Downloads the word list the first time it is needed. Safe to call again and again. */
 export function loadChecker(): Promise<void> {
+  watchWords();
   if (checker) return Promise.resolve();
   loading ??= fetch(DICT_URL)
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))

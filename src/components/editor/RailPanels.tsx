@@ -201,7 +201,7 @@ export function SpellTab({ enabled, ready, errors, personal, onEnabled, onJump, 
           placeholder="One word per line"
           className="w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm"
         />
-        <p className="px-3 pt-1 text-xs text-muted">Words you add are kept on this device only. Copy this list to use it on another device.</p>
+        <p className="px-3 pt-1 text-xs text-muted">Your words are saved with your Google Drive notes, so they follow you to your other devices.</p>
       </section>
     </div>
   );
