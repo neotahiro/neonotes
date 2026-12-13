@@ -39,7 +39,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isAppFile(pathname) {
-  return pathname.startsWith("/_next/static/") || pathname.startsWith("/icons/") || pathname === "/manifest.webmanifest";
+  return pathname.startsWith("/_next/static/") || pathname.startsWith("/icons/") || pathname.startsWith("/dict/") || pathname === "/manifest.webmanifest";
 }
 
 self.addEventListener("fetch", (event) => {

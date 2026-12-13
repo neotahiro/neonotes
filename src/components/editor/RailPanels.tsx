@@ -9,6 +9,7 @@ import type { NoteRef } from "@/lib/editor/noteLinks";
 import { collectFootnotes } from "@/lib/editor/annotations";
 import { FootnotePanel } from "./FootnotePanel";
 import { NoteLinkPicker } from "./NoteLinkPicker";
+import { parseWords } from "@/lib/spell/service";
 
 const big = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors disabled:opacity-40";
 
@@ -137,6 +138,69 @@ export function ExportPanel({ onExport }: { onExport: (format: ExportFormat) => 
         <Download className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         PDF opens your device’s print window: choose “Save as PDF”. To save every note at once, use Download backup in the profile menu.
       </p>
+    </div>
+  );
+}
+
+/** Spelling: the on/off switch, the misspelled words in this note, and your own words. */
+export function SpellTab({ enabled, ready, errors, personal, onEnabled, onJump, onPersonal }: {
+  enabled: boolean;
+  ready: boolean;
+  errors: { from: number; to: number; word: string }[];
+  personal: string[];
+  onEnabled: (on: boolean) => void;
+  onJump: (error: { from: number; to: number; word: string }) => void;
+  onPersonal: (words: string[]) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const unique = errors.filter((e, i) => errors.findIndex((x) => x.word.toLowerCase() === e.word.toLowerCase()) === i);
+  const commit = () => {
+    if (draft !== null) onPersonal(parseWords(draft));
+    setDraft(null);
+  };
+  return (
+    <div className="space-y-4 pt-1">
+      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-hover">
+        <span>
+          <span className="block font-medium">Check spelling</span>
+          <span className="block text-xs text-muted">English (US)</span>
+        </span>
+        <input type="checkbox" role="switch" checked={enabled} onChange={(e) => onEnabled(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />
+      </label>
+      {enabled && (
+        <section>
+          <h3 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted">In this note</h3>
+          {!ready ? (
+            <p className="px-3 text-sm text-muted">Loading the dictionary…</p>
+          ) : unique.length === 0 ? (
+            <p className="px-3 text-sm text-muted">No spelling mistakes found.</p>
+          ) : (
+            <ul>
+              {unique.map((e) => (
+                <li key={e.word.toLowerCase()}>
+                  <button type="button" onClick={() => onJump(e)} className="flex w-full items-center rounded-lg px-3 py-1.5 text-left text-sm hover:bg-hover">
+                    {e.word}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <section>
+        <h3 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted">My words</h3>
+        <textarea
+          value={draft ?? personal.join("\n")}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          rows={6}
+          spellCheck={false}
+          aria-label="My words, one per line"
+          placeholder="One word per line"
+          className="w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm"
+        />
+        <p className="px-3 pt-1 text-xs text-muted">Words you add are kept on this device only. Copy this list to use it on another device.</p>
+      </section>
     </div>
   );
 }

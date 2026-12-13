@@ -127,6 +127,7 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .editor-prose [data-comment-id]:not([data-resolved]) { background: var(--comment); border-bottom: 2px solid var(--comment-edge); cursor: pointer; }
 
 /* Find and replace */
+.editor-prose .spell-error { text-decoration: underline wavy var(--danger); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .editor-prose .find-match { background: var(--find); border-radius: 2px; }
 .editor-prose .find-match-current { background: var(--find-current); outline: 1px solid var(--find-edge); }
 

@@ -35,13 +35,17 @@ import { Indent } from "@/lib/editor/indentExtension";
 import { Caption } from "@/lib/editor/captionExtension";
 import { SlashMenu, type SlashState } from "@/lib/editor/slashExtension";
 import { SlashMenuView } from "./SlashMenuView";
+import { SpellCheck, replaceWord, type SpellClick } from "@/lib/editor/spellExtension";
+import type { Misspelling } from "@/lib/spell/doc";
+import { SpellPopup } from "./SpellPopup";
+import { useSpell } from "@/hooks/useSpell";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
 import { NoteLinkMenu } from "./NoteLinkMenu";
 import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
-import { ExportPanel, FootnoteTab, InsertPanel, TablePanel } from "./RailPanels";
+import { ExportPanel, FootnoteTab, InsertPanel, SpellTab, TablePanel } from "./RailPanels";
 import type { ExportFormat } from "@/lib/export/exportNote";
 import { FootnoteList } from "./FootnoteList";
 import { CommentsPanel } from "./CommentsPanel";
@@ -137,6 +141,11 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const [suggestDismissed, setSuggestDismissed] = useState(false);
   const slashKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null);
   const registerSlashKeys = useCallback((handler: ((e: KeyboardEvent) => boolean) | null) => { slashKeys.current = handler; }, []);
+  const spell = useSpell();
+  const spellRef = useRef({ checker: spell.checker, enabled: spell.enabled });
+  spellRef.current = { checker: spell.checker, enabled: spell.enabled };
+  const [spellErrors, setSpellErrors] = useState<Misspelling[]>([]);
+  const [spellClick, setSpellClick] = useState<SpellClick | null>(null);
   const [slash, setSlash] = useState<SlashState | null>(null);
   const [slashDismissed, setSlashDismissed] = useState(false);
   const slashOn = useRef(slashMenu);
@@ -190,6 +199,12 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Caption,
       SmartTyping,
       FindReplace,
+      SpellCheck.configure({
+        getChecker: () => spellRef.current.checker,
+        isEnabled: () => spellRef.current.enabled,
+        onErrors: setSpellErrors,
+        onPick: setSpellClick,
+      }),
       SlashMenu.configure({
         onChange: (state) => {
           setSlash(state);
@@ -299,6 +314,13 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     messageTimer.current = window.setTimeout(() => setPictureMessage(null), 7000);
   }, []);
   useEffect(() => () => window.clearTimeout(messageTimer.current), []);
+
+  // Spelling: rescan when the switch, the dictionary or the personal words change, and hide the browser's own red lines while ours are on.
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dom.setAttribute("spellcheck", spell.enabled ? "false" : "true");
+    (editor.storage as unknown as { spellCheck: { rebuild: () => void } }).spellCheck.rebuild();
+  }, [editor, spell.enabled, spell.checker, spell.version]);
 
   const addPictures = useCallback(
     async (files: File[], at?: number) => {
@@ -433,6 +455,22 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
             {panel === "footnote" && (
               <FootnoteTab editor={editor} activeId={activeFootnote} onActive={setActiveFootnote} onAdd={addFootnote} onDone={() => undefined} />
             )}
+            {panel === "spellcheck" && (
+              <SpellTab
+                enabled={spell.enabled}
+                ready={!!spell.checker}
+                errors={spellErrors}
+                personal={spell.personal}
+                onEnabled={spell.setEnabled}
+                onPersonal={spell.setPersonal}
+                onJump={(e) => {
+                  editor.chain().focus().setTextSelection({ from: e.from, to: e.to }).scrollIntoView().run();
+                  const a = editor.view.coordsAtPos(e.from);
+                  const b = editor.view.coordsAtPos(e.to, -1);
+                  setSpellClick({ word: e.word, from: e.from, to: e.to, rect: { left: a.left, top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) } });
+                }}
+              />
+            )}
             {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
           </>,
           railHost,
@@ -468,6 +506,16 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           index={viewer.index}
           onIndex={(index) => setViewer((v) => (v ? { ...v, index } : v))}
           onClose={() => setViewer(null)}
+        />
+      )}
+      {editor && spellClick && spell.checker && spell.enabled && (
+        <SpellPopup
+          click={spellClick}
+          suggestions={spell.checker.suggest(spellClick.word)}
+          onReplace={(text) => { replaceWord(editor, spellClick.from, spellClick.to, text); setSpellClick(null); }}
+          onAdd={() => { spell.addWord(spellClick.word); setSpellClick(null); }}
+          onIgnore={() => { spell.ignoreWord(spellClick.word); setSpellClick(null); }}
+          onClose={() => setSpellClick(null)}
         />
       )}
       {slash && !slashDismissed && slashMenu && (

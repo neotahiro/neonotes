@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, History, PanelRightClose, SpellCheck, type LucideIcon } from "lucide-react";
+import { ArrowLeft, History, PanelRightClose, type LucideIcon } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { RAIL_TABS, type RailView } from "@/components/editor/railTabs";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -10,7 +10,6 @@ const keepSelection = (e: React.MouseEvent) => {
 };
 
 const LATER: { label: string; icon: LucideIcon }[] = [
-  { label: "Spellcheck", icon: SpellCheck },
   { label: "Version history", icon: History },
 ];
 
