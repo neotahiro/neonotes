@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, History, PanelRightClose, type LucideIcon } from "lucide-react";
+import { ArrowLeft, PanelRightClose } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { RAIL_TABS, type RailView } from "@/components/editor/railTabs";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -8,10 +8,6 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 const keepSelection = (e: React.MouseEvent) => {
   if ((e.target as HTMLElement).closest("button")) e.preventDefault();
 };
-
-const LATER: { label: string; icon: LucideIcon }[] = [
-  { label: "Version history", icon: History },
-];
 
 interface RightSidebarProps {
   open: boolean;
@@ -58,17 +54,6 @@ export function RightSidebar({ open, view, onView, onClose, host }: RightSidebar
                   <span className="block truncate text-xs text-muted">{t.hint}</span>
                 </span>
               </button>
-            </li>
-          ))}
-          {LATER.map((t) => (
-            <li key={t.label} aria-disabled className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 opacity-45">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center text-muted">
-                <t.icon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium">{t.label}</span>
-                <span className="block text-xs text-muted">Coming later</span>
-              </span>
             </li>
           ))}
         </ul>

@@ -45,6 +45,10 @@ import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
+import { HistoryTab } from "./HistoryPanel";
+import { useVersionCapture } from "@/hooks/useVersionCapture";
+import { getHistory } from "@/lib/history/store";
+import { bodyOf, lines as noteLines, type Snapshot } from "@/lib/history/history";
 import { ExportPanel, FootnoteTab, InsertPanel, OutlineTab, SpellTab, StatsTab, TablePanel, TemplatesTab } from "./RailPanels";
 import type { ExportFormat } from "@/lib/export/exportNote";
 import { FootnoteList } from "./FootnoteList";
@@ -127,6 +131,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const { spacing, goal, tags } = settings;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const versions = useVersionCapture(currentId, content);
 
   // Links between notes: the "[[" menu, the toolbar panel, and keeping link titles current.
   // How much of the bottom of the writing area is hidden under the toolbar. The editor reads these two objects each time
@@ -279,7 +284,11 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
         },
       },
     },
-    onUpdate: ({ editor: e }) => onContentChange(joinSettings(e.getHTML(), settingsRef.current)),
+    onUpdate: ({ editor: e }) => {
+      const html = joinSettings(e.getHTML(), settingsRef.current);
+      onContentChange(html);
+      versions.changed(html);
+    },
   });
 
   const addFootnote = () => {
@@ -495,6 +504,19 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
             {panel === "statistics" && <StatsTab editor={editor} />}
             {panel === "templates" && (
               <TemplatesTab defaultName={title || "Untitled"} onSave={(n) => onSaveTemplate?.(n) ?? ""} onNew={() => onNewFromTemplate?.()} />
+            )}
+            {panel === "history" && currentId && (
+              <HistoryTab
+                noteId={currentId}
+                currentLines={() => noteLines(editor.getHTML())}
+                onSaveNow={(name) => getHistory().capture(currentId, joinSettings(editor.getHTML(), settingsRef.current), "manual", { name, force: true })}
+                onRestore={(snap: Snapshot) => {
+                  // Keep what is there now as a version first, so a restore can always be taken back.
+                  void getHistory().capture(currentId, joinSettings(editor.getHTML(), settingsRef.current), "restore").then(() => {
+                    editor.commands.setContent(bodyOf(snap.html), true);
+                  });
+                }}
+              />
             )}
             {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
           </>,
