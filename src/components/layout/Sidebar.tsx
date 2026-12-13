@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDownUp, FilePlus, FolderPlus, Search, Star, Trash2 } from "lucide-react";
+import { ArrowDownUp, FilePlus, FolderPlus, LayoutTemplate, Search, Star, Trash2 } from "lucide-react";
 import type { Workspace } from "@/hooks/useWorkspace";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
 import { cn, stripHtml } from "@/lib/utils";
@@ -34,9 +34,11 @@ interface SidebarProps {
   /** Show only notes with this tag, or null for everything. */
   tagFilter: string | null;
   onTagFilter: (tag: string | null) => void;
+  /** Opens the template list; the new note goes in this folder (null: top level). */
+  onTemplates?: (parentId: string | null) => void;
 }
 
-export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagFilter, onTagFilter }: SidebarProps) {
+export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagFilter, onTagFilter, onTemplates }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -202,11 +204,16 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
             <Logo size={24} decorative className="shrink-0 ring-1 ring-line" />
             <span className="truncate font-serif text-lg font-semibold tracking-tight">NeoNotes</span>
           </div>
-          <IconButton
-            icon={FolderPlus}
-            label={target ? `New folder in ${target.name}` : "New folder"}
-            onClick={() => createHere("folder")}
-          />
+          <div className="flex items-center">
+            {onTemplates && (
+              <IconButton icon={LayoutTemplate} label="New note from a template" onClick={() => onTemplates(target?.id ?? null)} />
+            )}
+            <IconButton
+              icon={FolderPlus}
+              label={target ? `New folder in ${target.name}` : "New folder"}
+              onClick={() => createHere("folder")}
+            />
+          </div>
         </div>
 
         <div className="px-3 pb-2">

@@ -1,5 +1,5 @@
 "use client";
-import { FilePlus, FileText } from "lucide-react";
+import { FilePlus, FileText, LayoutTemplate } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { recentNotes, timeAgo } from "@/lib/recent";
 
@@ -7,10 +7,11 @@ interface StartScreenProps {
   nodes: WorkspaceNode[];
   onOpen: (node: WorkspaceNode) => void;
   onNew: () => void;
+  onTemplates?: () => void;
 }
 
 /** Shown when no note is open: a way to begin, and the notes you were last working on. */
-export function StartScreen({ nodes, onOpen, onNew }: StartScreenProps) {
+export function StartScreen({ nodes, onOpen, onNew, onTemplates }: StartScreenProps) {
   const recent = recentNotes(nodes);
   const now = Date.now();
   const folderOf = (n: WorkspaceNode) => nodes.find((p) => p.id === n.parentId)?.name;
@@ -30,6 +31,11 @@ export function StartScreen({ nodes, onOpen, onNew }: StartScreenProps) {
           >
             <FilePlus className="h-4 w-4" strokeWidth={1.75} /> New note
           </button>
+          {onTemplates && (
+            <button type="button" onClick={onTemplates} className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-ink">
+              <LayoutTemplate className="h-4 w-4" strokeWidth={1.75} /> From a template
+            </button>
+          )}
         </div>
 
         {recent.length > 0 && (

@@ -22,6 +22,10 @@ import type { RailTab, RailView } from "@/components/editor/railTabs";
 import { TopTools } from "./TopTools";
 import { StartScreen } from "./StartScreen";
 import { SearchPalette } from "./SearchPalette";
+import { TemplatePicker } from "./TemplatePicker";
+import { cleanForTemplate, fromBuiltin, fromUserTemplate, templatesFolder, TEMPLATE_FOLDER_NAME } from "@/lib/templates/templates";
+import { uid } from "@/lib/utils";
+import type { WorkspaceNode } from "@/lib/types";
 
 const DIM_KEY = "noenotes-focus-dim";
 const TYPEWRITER_KEY = "noenotes-typewriter";
@@ -41,6 +45,8 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [slash, setSlash] = useState(true); // on unless switched off
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  // The template list; the new note goes in this folder (null: top level).
+  const [templates, setTemplates] = useState<{ parentId: string | null } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findSignal, setFindSignal] = useState(0);
   // The right-hand side panel: open or closed, and which tool it is on (kept while it is closed).
@@ -125,6 +131,22 @@ export function AppShell({ user }: { user: UserInfo }) {
       .then((message) => setExportMsg(message))
       .catch(() => setExportMsg("Couldn’t export this note. Try again, or try another format."));
   };
+  const saveTemplate = (name: string): string => {
+    if (!active) return "";
+    const now = Date.now();
+    const added: WorkspaceNode[] = [];
+    let folder = templatesFolder(ws.nodes);
+    if (!folder) {
+      folder = { id: uid(), kind: "folder", name: TEMPLATE_FOLDER_NAME, parentId: null, favorite: false, content: "", createdAt: now, updatedAt: now };
+      added.push(folder);
+    }
+    added.push({
+      id: uid(), kind: "doc", name: name.trim() || "Untitled template", parentId: folder.id, favorite: false,
+      content: cleanForTemplate(active.content), createdAt: now, updatedAt: now,
+    });
+    ws.importNodes(added);
+    return `Saved in your “${TEMPLATE_FOLDER_NAME}” folder.`;
+  };
   const parent = active ? ws.nodes.find((n) => n.id === active.parentId) : null;
   const crumbs = active ? [...(parent ? [parent.name] : []), active.name || "Untitled"] : [];
   // Every note, for linking between notes. Each shows the folders it sits in.
@@ -193,6 +215,7 @@ export function AppShell({ user }: { user: UserInfo }) {
         tagIndex={tagIndex}
         tagFilter={tagFilter}
         onTagFilter={setTagFilter}
+        onTemplates={(parentId) => setTemplates({ parentId })}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         {!focus && (
@@ -250,6 +273,8 @@ export function AppShell({ user }: { user: UserInfo }) {
             typewriter={typewriter}
             slashMenu={slash}
             onExport={runExport}
+            onSaveTemplate={saveTemplate}
+            onNewFromTemplate={() => setTemplates({ parentId: null })}
             onWordCount={setWords}
             onTagClick={showTag}
             railOpen={right.open}
@@ -268,7 +293,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             }}
           />
         ) : (
-          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} />
+          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} />
         )}
       </div>
       {active && !focus && (
@@ -282,6 +307,14 @@ export function AppShell({ user }: { user: UserInfo }) {
       )}
       {focus && <FocusBar onExit={() => setFocus(false)} timer={timer} goal={goal} words={words} />}
       <TimerDoneDialog timer={timer} />
+      <TemplatePicker
+        open={templates !== null}
+        nodes={ws.nodes}
+        folderName={ws.nodes.find((n) => n.id === templates?.parentId)?.name ?? null}
+        onClose={() => setTemplates(null)}
+        onBuiltin={(t) => { const made = fromBuiltin(t); ws.createWith(templates?.parentId ?? null, made.name, made.content); setTemplates(null); }}
+        onMine={(n) => { const made = fromUserTemplate(n); ws.createWith(templates?.parentId ?? null, made.name, made.content); setTemplates(null); }}
+      />
       <SearchPalette open={searchOpen} nodes={ws.nodes} onClose={() => setSearchOpen(false)} onOpenNote={(id) => ws.select(id)} />
     </div>
   );

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { Asterisk, Code2, Download, FileSymlink, FileText, Globe, ImagePlus, Minus, Printer, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
+import { Asterisk, Code2, Download, FileSymlink, FileText, Globe, ImagePlus, LayoutTemplate, Minus, Printer, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/export/exportNote";
 import type { NoteRef } from "@/lib/editor/noteLinks";
@@ -257,5 +257,36 @@ export function OutlineTab({ editor, onJumped }: { editor: Editor; onJumped: () 
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** Templates: save this note as a template, or start a new note from one. */
+export function TemplatesTab({ defaultName, onSave, onNew }: { defaultName: string; onSave: (name: string) => string; onNew: () => void }) {
+  const [name, setName] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const value = name ?? defaultName;
+  return (
+    <div className="space-y-4 pt-1">
+      <Action icon={LayoutTemplate} label="New note from a template" hint="Journal, meeting, APA paper and more" onClick={onNew} />
+      <section className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Save this note as a template</p>
+        <input
+          value={value}
+          onChange={(e) => { setName(e.target.value); setMessage(""); }}
+          aria-label="Template name"
+          maxLength={80}
+          className="h-9 w-full rounded-lg border border-line bg-paper px-3 text-sm"
+        />
+        <button
+          type="button"
+          onClick={() => setMessage(onSave(value))}
+          className="h-9 w-full rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90"
+        >
+          Save as template
+        </button>
+        {message && <p role="status" className="text-xs text-muted">{message}</p>}
+        <p className="text-xs text-muted">Comments and the word goal are left out of the template. Your templates are notes in a folder called “Templates”.</p>
+      </section>
+    </div>
   );
 }

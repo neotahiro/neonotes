@@ -207,6 +207,18 @@ export function useWorkspace() {
     [mutate, setActive],
   );
 
+  /** Makes a note that already has a title and text (from a template) and opens it. */
+  const createWith = useCallback(
+    (parentId: string | null, name: string, content: string) => {
+      const now = Date.now();
+      const node: WorkspaceNode = { id: uid(), kind: "doc", parentId, favorite: false, name, content, createdAt: now, updatedAt: now };
+      mutate((prev) => [...prev, node]);
+      setActive(node.id);
+      return node.id;
+    },
+    [mutate, setActive],
+  );
+
   /** Adds notes and folders that were made somewhere else (a restored backup). Nothing already here is changed. */
   const importNodes = useCallback(
     (added: WorkspaceNode[]) => {
@@ -309,7 +321,7 @@ export function useWorkspace() {
 
   return {
     nodes, activeId, ready, status, revision, notice, dismissNotice: () => setNotice(null), syncNow,
-    select: setActive, create, importNodes, rename, setContent, toggleFavorite, togglePin, remove, move, place, step, sortFolder,
+    select: setActive, create, createWith, importNodes, rename, setContent, toggleFavorite, togglePin, remove, move, place, step, sortFolder,
   };
 }
 

@@ -45,7 +45,7 @@ import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
-import { ExportPanel, FootnoteTab, InsertPanel, OutlineTab, SpellTab, TablePanel } from "./RailPanels";
+import { ExportPanel, FootnoteTab, InsertPanel, OutlineTab, SpellTab, TablePanel, TemplatesTab } from "./RailPanels";
 import type { ExportFormat } from "@/lib/export/exportNote";
 import { FootnoteList } from "./FootnoteList";
 import { CommentsPanel } from "./CommentsPanel";
@@ -98,6 +98,10 @@ interface EditorProps {
   slashMenu?: boolean;
   /** Saves this note as a file (used by the Export tab of the side panel). */
   onExport?: (format: ExportFormat) => void;
+  /** Saves this note as one of your templates; returns a message to show. */
+  onSaveTemplate?: (name: string) => string;
+  /** Opens the list of templates. */
+  onNewFromTemplate?: () => void;
   /** The right-hand side panel (it belongs to the page; the open tool draws itself inside it). */
   railOpen?: boolean;
   railView?: RailView;
@@ -114,7 +118,7 @@ interface EditorProps {
   onFindClose?: () => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, onExport, railOpen = false, railView = "menu", onRail, onToggleRail, railHost = null, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, onExport, onSaveTemplate, onNewFromTemplate, railOpen = false, railView = "menu", onRail, onToggleRail, railHost = null, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -473,6 +477,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                   setSpellClick({ word: e.word, from: e.from, to: e.to, rect: { left: a.left, top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) } });
                 }}
               />
+            )}
+            {panel === "templates" && (
+              <TemplatesTab defaultName={title || "Untitled"} onSave={(n) => onSaveTemplate?.(n) ?? ""} onNew={() => onNewFromTemplate?.()} />
             )}
             {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
           </>,
