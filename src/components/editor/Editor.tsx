@@ -45,7 +45,7 @@ import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
-import { ExportPanel, FootnoteTab, InsertPanel, SpellTab, TablePanel } from "./RailPanels";
+import { ExportPanel, FootnoteTab, InsertPanel, OutlineTab, SpellTab, TablePanel } from "./RailPanels";
 import type { ExportFormat } from "@/lib/export/exportNote";
 import { FootnoteList } from "./FootnoteList";
 import { CommentsPanel } from "./CommentsPanel";
@@ -440,6 +440,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
         createPortal(
           <>
             {panel === "format" && <FormatPanel editor={editor} spacing={spacing} onSpacingChange={changeSpacing} />}
+            {panel === "outline" && (
+              <OutlineTab editor={editor} onJumped={() => { if (window.matchMedia("(max-width: 767px)").matches) setPanel(null); }} />
+            )}
             {panel === "insert" && (
               <InsertPanel
                 editor={editor}

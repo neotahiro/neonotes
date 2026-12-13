@@ -10,6 +10,7 @@ import { collectFootnotes } from "@/lib/editor/annotations";
 import { FootnotePanel } from "./FootnotePanel";
 import { NoteLinkPicker } from "./NoteLinkPicker";
 import { parseWords } from "@/lib/spell/service";
+import { collectHeadings, currentHeading, indentSteps, sameHeadings, type OutlineNodeLike } from "@/lib/editor/outline";
 
 const big = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors disabled:opacity-40";
 
@@ -202,5 +203,59 @@ export function SpellTab({ enabled, ready, errors, personal, onEnabled, onJump, 
         <p className="px-3 pt-1 text-xs text-muted">Words you add are kept on this device only. Copy this list to use it on another device.</p>
       </section>
     </div>
+  );
+}
+
+/** The note's headings. Click one to jump to that section. */
+export function OutlineTab({ editor, onJumped }: { editor: Editor; onJumped: () => void }) {
+  const headings = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e ? collectHeadings(e.state.doc as unknown as OutlineNodeLike) : []),
+    equalityFn: (a, b) => !!a && !!b && sameHeadings(a, b),
+  });
+  const caret = useEditorState({ editor, selector: ({ editor: e }) => e?.state.selection.from ?? 0 });
+  const here = currentHeading(headings, caret);
+  const steps = indentSteps(headings);
+
+  const jump = (pos: number) => {
+    const touch = window.matchMedia("(hover: none)").matches;
+    // On a phone the keyboard stays down; on a computer the cursor goes into the heading.
+    const chain = editor.chain().setTextSelection(pos + 1);
+    (touch ? chain : chain.focus()).run();
+    const dom = editor.view.nodeDOM(pos);
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+    onJumped();
+  };
+
+  if (!headings.length) {
+    return (
+      <p className="px-1 pt-2 text-sm text-muted">
+        No headings yet. Add one from the Format tool, or type # and a space at the start of a line, then the outline will fill in.
+      </p>
+    );
+  }
+  return (
+    <nav aria-label="Outline" className="pt-1">
+      <ul>
+        {headings.map((h, i) => (
+          <li key={`${h.pos}`}>
+            <button
+              type="button"
+              onClick={() => jump(h.pos)}
+              aria-current={i === here ? "location" : undefined}
+              style={{ paddingLeft: 8 + steps[i] * 14 }}
+              className={cn(
+                "flex min-h-8 w-full items-center rounded-lg py-1.5 pr-2 text-left text-sm transition-colors [@media(hover:none)]:min-h-10",
+                i === here ? "bg-accent-soft text-accent" : "hover:bg-hover",
+                h.level === 1 ? "font-semibold" : h.level === 2 ? "font-medium" : "",
+              )}
+            >
+              <span className="line-clamp-2">{h.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
