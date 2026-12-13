@@ -45,7 +45,7 @@ import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
-import { ExportPanel, FootnoteTab, InsertPanel, OutlineTab, SpellTab, TablePanel, TemplatesTab } from "./RailPanels";
+import { ExportPanel, FootnoteTab, InsertPanel, OutlineTab, SpellTab, StatsTab, TablePanel, TemplatesTab } from "./RailPanels";
 import type { ExportFormat } from "@/lib/export/exportNote";
 import { FootnoteList } from "./FootnoteList";
 import { CommentsPanel } from "./CommentsPanel";
@@ -53,6 +53,8 @@ import { FindBar } from "./FindBar";
 import { uid } from "@/lib/utils";
 import { Toolbar } from "./Toolbar";
 import { countWords } from "@/lib/editor/wordCount";
+import { wordsWritten } from "@/lib/stats/activity";
+import { recordWords } from "@/lib/stats/activityStore";
 import { joinSettings, splitSettings } from "@/lib/editor/noteSettings";
 import { applyCovered, makeMargin, makeThreshold } from "@/lib/editor/scrollAvoid";
 import { useTypewriter } from "@/hooks/useTypewriter";
@@ -379,6 +381,18 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     if (editor) syncNoteLinkLabels(editor, notesRef.current);
   }, [editor, noteKey]);
 
+  // A quiet daily record of words written (kept on this device, not shown yet). The count when the note opens is the starting point.
+  const lastWords = useRef<number | null>(null);
+  useEffect(() => {
+    lastWords.current = editor ? (editor.storage.characterCount.words() as number) : null;
+  }, [editor]);
+  useEffect(() => {
+    if (!editor || lastWords.current === null) return;
+    const now = editor.storage.characterCount.words() as number; // read straight from the editor so a stale number can't slip in
+    recordWords(wordsWritten(lastWords.current, now));
+    lastWords.current = now;
+  }, [editor, total]);
+
   useEffect(() => {
     onWordCount?.(total);
   }, [total, onWordCount]);
@@ -478,6 +492,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                 }}
               />
             )}
+            {panel === "statistics" && <StatsTab editor={editor} />}
             {panel === "templates" && (
               <TemplatesTab defaultName={title || "Untitled"} onSave={(n) => onSaveTemplate?.(n) ?? ""} onNew={() => onNewFromTemplate?.()} />
             )}

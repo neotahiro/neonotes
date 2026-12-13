@@ -1,7 +1,7 @@
-import { Asterisk, Download, LayoutTemplate, ListTree, MessageSquare, Paintbrush, Plus, SpellCheck, Table as TableIcon, type LucideIcon } from "lucide-react";
+import { Asterisk, Download, Hash, LayoutTemplate, ListTree, MessageSquare, Paintbrush, Plus, SpellCheck, Table as TableIcon, type LucideIcon } from "lucide-react";
 
 /** The tools in the right-hand side panel. */
-export type RailTab = "format" | "outline" | "insert" | "table" | "comments" | "footnote" | "spellcheck" | "templates" | "export";
+export type RailTab = "format" | "outline" | "insert" | "table" | "comments" | "footnote" | "spellcheck" | "statistics" | "templates" | "export";
 /** What the panel is showing: one tool, or the list of tools. */
 export type RailView = RailTab | "menu";
 
@@ -13,6 +13,7 @@ export const RAIL_TABS: { id: RailTab; label: string; hint: string; icon: Lucide
   { id: "comments", label: "Comments", hint: "Notes to yourself on your text", icon: MessageSquare },
   { id: "footnote", label: "Footnote", hint: "Add and edit footnotes", icon: Asterisk },
   { id: "spellcheck", label: "Spellcheck", hint: "Spelling mistakes and My words", icon: SpellCheck },
+  { id: "statistics", label: "Statistics", hint: "Words, reading time, common words", icon: Hash },
   { id: "templates", label: "Templates", hint: "Start from a template or save one", icon: LayoutTemplate },
   { id: "export", label: "Export", hint: "Save this note as a file", icon: Download },
 ];

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { Asterisk, Code2, Download, FileSymlink, FileText, Globe, ImagePlus, LayoutTemplate, Minus, Printer, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
@@ -10,6 +10,7 @@ import { collectFootnotes } from "@/lib/editor/annotations";
 import { FootnotePanel } from "./FootnotePanel";
 import { NoteLinkPicker } from "./NoteLinkPicker";
 import { parseWords } from "@/lib/spell/service";
+import { analyze, formatMinutes, READING_WPM, SPEAKING_WPM } from "@/lib/stats/stats";
 import { collectHeadings, currentHeading, indentSteps, sameHeadings, type OutlineNodeLike } from "@/lib/editor/outline";
 
 const big = "flex h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm transition-colors disabled:opacity-40";
@@ -287,6 +288,75 @@ export function TemplatesTab({ defaultName, onSave, onNew }: { defaultName: stri
         {message && <p role="status" className="text-xs text-muted">{message}</p>}
         <p className="text-xs text-muted">Comments and the word goal are left out of the template. Your templates are notes in a folder called “Templates”.</p>
       </section>
+    </div>
+  );
+}
+
+/** Numbers about the note, or about the selected text while some is selected. */
+export function StatsTab({ editor }: { editor: Editor }) {
+  const texts = useEditorState({
+    editor,
+    selector: ({ editor: e }) => {
+      if (!e) return { all: "", selected: "" };
+      const { from, to, empty } = e.state.selection;
+      return {
+        all: e.state.doc.textBetween(0, e.state.doc.content.size, "\n", " "),
+        selected: empty ? "" : e.state.doc.textBetween(from, to, "\n", " "),
+      };
+    },
+    equalityFn: (a, b) => !!a && !!b && a.all === b.all && a.selected === b.selected,
+  });
+  const selecting = !!texts && texts.selected.trim().length > 0;
+  // Long notes: work a moment behind the typing instead of on every key.
+  const source = useDeferredValue(selecting ? texts.selected : texts?.all ?? "");
+  const s = useMemo(() => analyze(source), [source]);
+  const top = s.topWords[0]?.count ?? 1;
+  const row = (label: string, value: string) => (
+    <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-medium tabular-nums">{value}</dd>
+    </div>
+  );
+  const n = (v: number) => v.toLocaleString("en-US");
+
+  return (
+    <div className="space-y-4 pt-1">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{selecting ? "Selected text" : "Whole note"}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {[["Words", s.words], ["Characters", s.characters]].map(([label, value]) => (
+          <div key={label as string} className="rounded-lg border border-line px-3 py-2.5">
+            <p className="text-xl font-semibold tabular-nums">{n(value as number)}</p>
+            <p className="text-xs text-muted">{label}</p>
+          </div>
+        ))}
+      </div>
+      <dl className="divide-y divide-line">
+        {row("Characters, no spaces", n(s.charactersNoSpaces))}
+        {row("Sentences", n(s.sentences))}
+        {row("Paragraphs", n(s.paragraphs))}
+        {row("Average sentence", s.sentences ? `${s.avgSentence} words` : "–")}
+        {row("Reading time", formatMinutes(s.readingMinutes))}
+        {row("Speaking time", formatMinutes(s.speakingMinutes))}
+        {s.readability && row("Readability", `${s.readability.score} · ${s.readability.label}`)}
+      </dl>
+      {s.readability && <p className="text-xs text-muted">Readability is the Flesch score for English: higher is easier to read. Headings and list items count as sentences.</p>}
+      <section>
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Most used words</p>
+        {s.topWords.length ? (
+          <ul className="space-y-1">
+            {s.topWords.map((t) => (
+              <li key={t.word} className="relative flex items-center justify-between overflow-hidden rounded-md px-2 py-1 text-sm">
+                <span aria-hidden className="absolute inset-y-0 left-0 bg-accent-soft" style={{ width: `${Math.max(8, (t.count / top) * 100)}%` }} />
+                <span className="relative min-w-0 truncate">{t.word}</span>
+                <span className="relative tabular-nums text-muted">{t.count}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted">Words used at least twice show up here. Common words like “the” are skipped (English only).</p>
+        )}
+      </section>
+      <p className="text-xs text-muted">Reading time assumes {READING_WPM} words a minute, speaking time {SPEAKING_WPM}.</p>
     </div>
   );
 }
