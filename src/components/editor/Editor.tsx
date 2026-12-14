@@ -484,7 +484,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
               />
             )}
             {panel === "table" && <TablePanel editor={editor} />}
-            {panel === "comments" && <CommentsPanel editor={editor} activeId={activeComment} onActive={setActiveComment} />}
+            {panel === "comments" && <CommentsPanel editor={editor} activeId={activeComment} onActive={setActiveComment} onJumped={() => { if (window.matchMedia("(max-width: 767px)").matches) setPanel(null); }} />}
             {panel === "footnote" && (
               <FootnoteTab editor={editor} activeId={activeFootnote} onActive={setActiveFootnote} onAdd={addFootnote} onDone={() => undefined} />
             )}

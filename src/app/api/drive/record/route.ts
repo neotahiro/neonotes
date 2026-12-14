@@ -5,7 +5,7 @@ import { sanitizeRecord } from "@/lib/stats/record";
 
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 300_000;
+const MAX_BYTES = 1_000_000;
 
 /** The shared writing record: /api/drive/record returns { content } (null when nothing is saved yet). */
 export function GET(req: NextRequest) {

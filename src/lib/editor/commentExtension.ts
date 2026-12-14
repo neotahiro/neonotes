@@ -1,8 +1,8 @@
 import { Mark, mergeAttributes } from "@tiptap/core";
+import { MAX_COMMENT_LENGTH, MAX_REPLIES, parseReplies } from "./replies";
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,32}$/;
-export const MAX_COMMENT_LENGTH = 2000;
-
+export { MAX_COMMENT_LENGTH, MAX_REPLIES };
 /** A private comment attached to a piece of text, like a margin note in Notion. */
 export const Comment = Mark.create({
   name: "comment",
@@ -26,6 +26,14 @@ export const Comment = Mark.create({
         default: 0,
         parseHTML: (el) => Number(el.getAttribute("data-created")) || 0,
         renderHTML: (attrs) => ({ "data-created": String(attrs.created) }),
+      },
+      replies: {
+        default: [],
+        parseHTML: (el) => parseReplies(el.getAttribute("data-replies")),
+        renderHTML: (attrs) => {
+          const list = parseReplies(attrs.replies);
+          return list.length ? { "data-replies": JSON.stringify(list) } : {};
+        },
       },
       resolved: {
         default: false,

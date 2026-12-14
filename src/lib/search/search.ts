@@ -28,6 +28,14 @@ export interface SearchRecord {
 
 const BLOCK_END = /<\/(?:p|h[1-6]|li|tr|td|th|blockquote|pre|figcaption|div)>|<br\s*\/?>|<hr\s*\/?>/gi;
 
+/** The words of the replies stored in a comment's data-replies attribute. */
+const replyTexts = (json: string): string[] => {
+  try {
+    const list: unknown = JSON.parse(json);
+    return Array.isArray(list) ? list.map((r) => (r && typeof r === "object" && typeof (r as { text?: unknown }).text === "string" ? (r as { text: string }).text.trim() : "")).filter(Boolean) : [];
+  } catch { return []; }
+};
+
 const attrAll = (html: string, name: string): string[] => {
   const out: string[] = [];
   const re = new RegExp(`\\s${name}="([^"]*)"`, "g");
@@ -62,7 +70,7 @@ export function makeRecord(node: WorkspaceNode, byId: Map<string, WorkspaceNode>
     folderIds: folders.map((f) => f.id),
     tags: settings.tags,
     text: [plainText(node.content), ...notes].join(" ").trim(),
-    comments: attrAll(body, "data-comment"),
+    comments: [...attrAll(body, "data-comment"), ...attrAll(body, "data-replies").flatMap(replyTexts)],
     pictures,
     pinned: !!node.pinned,
     createdAt: node.createdAt,

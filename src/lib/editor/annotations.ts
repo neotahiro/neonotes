@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { parseReplies, type Reply } from "./replies";
 
 export interface FootnoteInfo {
   id: string;
@@ -12,6 +13,7 @@ export interface CommentInfo {
   text: string;
   created: number;
   resolved: boolean;
+  replies: Reply[];
   /** The words the comment is attached to. */
   quote: string;
   from: number;
@@ -46,6 +48,7 @@ export function collectComments(doc: PMNode): CommentInfo[] {
           text: mark.attrs.text as string,
           created: mark.attrs.created as number,
           resolved: mark.attrs.resolved as boolean,
+          replies: parseReplies(mark.attrs.replies),
           quote: piece,
           from: pos,
           to: pos + node.nodeSize,
@@ -79,11 +82,11 @@ function commentRanges(editor: Editor, id: string) {
 }
 
 /** Changes a comment's words or resolved state, everywhere it appears. */
-export function updateComment(editor: Editor, id: string, patch: { text?: string; resolved?: boolean }): void {
+export function updateComment(editor: Editor, id: string, patch: { text?: string; resolved?: boolean; replies?: Reply[] }): void {
   const type = editor.schema.marks.comment;
   const tr = editor.state.tr;
   for (const r of commentRanges(editor, id)) {
-    tr.removeMark(r.from, r.to, type);
+    tr.removeMark(r.from, r.to, type.create(r.attrs)); // only this comment, not others covering the same words
     tr.addMark(r.from, r.to, type.create({ ...r.attrs, ...patch }));
   }
   tr.setMeta("addToHistory", false);

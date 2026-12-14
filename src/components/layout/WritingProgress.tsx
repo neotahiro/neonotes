@@ -1,16 +1,17 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Trophy, X } from "lucide-react";
+import { Lock, Trophy, X } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { useWritingRecord } from "@/hooks/useWritingRecord";
 import { useNoteStats } from "@/hooks/useNoteStats";
 import {
   GOAL_LIMITS, MILESTONE_GROUPS, bestDay, currentStreak, dayTotals, daysWrittenThisWeek, formatDay, heatmap, longestStreak, milestones, updateSettings,
-  wordsThisWeek, wordsWithPrefix, EARLIER, type Milestone,
+  wordsThisWeek, wordsWithPrefix, EARLIER, rankFor, totalPoints, type Milestone, type Rarity,
 } from "@/lib/stats/record";
 import { dayKey } from "@/lib/stats/activity";
 import { cn } from "@/lib/utils";
 import { Heatmap, HeatLegend } from "./Heatmap";
+import { RarityChip, rarityAccent, rarityStyle } from "./Rarity";
 
 interface Props {
   open: boolean;
@@ -39,17 +40,24 @@ function Bar({ value, max, label }: { value: number; max: number; label: string 
 
 function MilestoneRow({ m }: { m: Milestone }) {
   const when = m.when === EARLIER ? "Reached before tracking began" : m.when ? `Reached ${formatDay(m.when)}` : m.reached ? "Reached" : null;
+  const hidden = m.secret && !m.reached;
   return (
-    <li className="flex items-start gap-3 rounded-lg border border-line px-3 py-3">
-      <span className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", m.reached ? "bg-accent-soft text-accent" : "bg-hover text-muted")}>
-        <Trophy className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+    <li className="flex items-start gap-3 rounded-lg border border-line px-3 py-3" style={m.reached ? { borderLeft: `3px solid ${rarityAccent(m.rarity)}` } : undefined}>
+      <span
+        className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", !m.reached && "bg-hover text-muted")}
+        style={m.reached ? rarityStyle(m.rarity) : undefined}
+      >
+        {hidden ? <Lock className="h-4 w-4" strokeWidth={1.75} aria-hidden /> : <Trophy className="h-4 w-4" strokeWidth={1.75} aria-hidden />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{m.title}</p>
-        <p className="text-xs text-muted">{m.detail}</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <p className="text-sm font-medium">{hidden ? "Secret milestone" : m.title}</p>
+          <RarityChip rarity={m.rarity} points={m.points} />
+        </div>
+        <p className="text-xs text-muted">{hidden ? (m.hint ?? "Keep writing to discover it.") : m.detail}</p>
         {m.reached ? (
-          <p className="mt-1 text-xs text-accent">{when}</p>
-        ) : (
+          <p className="mt-1 text-xs" style={{ color: `color-mix(in srgb, ${rarityAccent(m.rarity)} 70%, var(--ink))` }}>{when}</p>
+        ) : hidden ? null : (
           <div className="mt-2 space-y-1">
             <Bar value={m.current} max={m.target} label={`${m.title} progress`} />
             <p className="text-xs text-muted">{n(m.current)} of {n(m.target)}</p>
@@ -57,6 +65,46 @@ function MilestoneRow({ m }: { m: Milestone }) {
         )}
       </div>
     </li>
+  );
+}
+
+const RARITY_ORDER: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary", "secret"];
+
+/** Your writer rank and points, and how many of each rarity you have. */
+function RankCard({ list }: { list: Milestone[] }) {
+  const points = totalPoints(list);
+  const rank = rankFor(points);
+  const reached = list.filter((m) => m.reached).length;
+  const span = rank.next ? rank.next.at - rank.from : 1;
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-raised px-4 py-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <div>
+          <p className="text-xs uppercase tracking-wide text-muted">Writer rank</p>
+          <p className="font-serif text-xl font-semibold">{rank.title}</p>
+        </div>
+        <p className="text-sm tabular-nums"><span className="font-semibold">{n(points)}</span> points · {reached} of {list.length} milestones</p>
+      </div>
+      {rank.next ? (
+        <div className="space-y-1">
+          <Bar value={points - rank.from} max={span} label={`Progress to ${rank.next.title}`} />
+          <p className="text-xs text-muted">{n(rank.next.at - points)} points to {rank.next.title}</p>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">The highest rank. There is always more to write.</p>
+      )}
+      <ul className="flex flex-wrap gap-1.5" aria-label="Milestones by rarity">
+        {RARITY_ORDER.map((r) => {
+          const all = list.filter((m) => m.rarity === r);
+          if (!all.length) return null;
+          return (
+            <li key={r} style={rarityStyle(r)} className="rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize leading-none">
+              {r} {all.filter((m) => m.reached).length}/{all.length}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -191,8 +239,8 @@ export function WritingProgress({ open, nodes, onClose }: Props) {
             </div>
           ) : (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted">{list.filter((m) => m.reached).length} of {list.length} reached.</p>
+              <RankCard list={list} />
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <div role="group" aria-label="Show" className="flex gap-1 rounded-lg bg-hover p-0.5 text-xs">
                   {([["all", "All"], ["reached", "Reached"], ["todo", "Not yet"]] as const).map(([id, label]) => (
                     <button key={id} type="button" aria-pressed={show === id} onClick={() => setShow(id)} className={cn("rounded-md px-2.5 py-1", show === id ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>{label}</button>
