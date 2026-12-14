@@ -45,6 +45,8 @@ import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
 import { FormatPanel } from "./FormatPanel";
+import { Folds } from "@/lib/editor/foldExtension";
+import { loadFolds, saveFolds } from "@/lib/editor/foldStore";
 import { HistoryTab } from "./HistoryPanel";
 import { useVersionCapture } from "@/hooks/useVersionCapture";
 import { getHistory } from "@/lib/history/store";
@@ -210,6 +212,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Caption,
       SmartTyping,
       FindReplace,
+      Folds.configure({ initial: () => loadFolds(currentId), onChange: (keys) => saveFolds(currentId, keys) }),
       SpellCheck.configure({
         getChecker: () => spellRef.current.checker,
         isEnabled: () => spellRef.current.enabled,

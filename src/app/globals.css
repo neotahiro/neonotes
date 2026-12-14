@@ -131,6 +131,24 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .editor-prose .find-match { background: var(--find); border-radius: 2px; }
 .editor-prose .find-match-current { background: var(--find-current); outline: 1px solid var(--find-edge); }
 
+/* Folding a section: the heading stays, the text under it is hidden (the note itself is not changed). */
+.editor-prose .fold-hidden { display: none; }
+.editor-prose .fold-head { position: relative; }
+.editor-prose .fold-toggle {
+  position: absolute; left: -1.35em; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center; width: 1.2em; height: 1.2em;
+  padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 0.15s;
+  font-family: system-ui, sans-serif; font-size: 1rem; font-weight: 400; user-select: none;
+}
+.editor-prose .fold-toggle::before { content: ""; width: 0.4em; height: 0.4em; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-0.1em) rotate(45deg); }
+.editor-prose .is-folded .fold-toggle::before, .editor-prose .is-folded > .fold-toggle::before { transform: translateX(-0.1em) rotate(-45deg); }
+.editor-prose .fold-head:hover > .fold-toggle, .editor-prose .fold-head.is-folded > .fold-toggle, .editor-prose .fold-toggle:focus-visible { opacity: 1; }
+.editor-prose .fold-toggle:hover { color: var(--ink); }
+.editor-prose .fold-head.is-folded::after { content: " …"; color: var(--muted); font-weight: 400; }
+@media (hover: none) {
+  .editor-prose .fold-toggle { position: static; display: inline-flex; transform: none; margin-right: 0.35em; vertical-align: middle; opacity: 0.6; }
+}
+
 /* Focus mode: everything except the paragraph you are in fades back. */
 .editor-prose > * { transition: opacity 0.2s; }
 .focus-dim .editor-prose > *:not(.is-active-block) { opacity: 0.3; }

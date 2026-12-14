@@ -2,11 +2,12 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { Asterisk, Code2, Download, FileSymlink, FileText, Globe, ImagePlus, LayoutTemplate, Minus, Printer, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
+import { Asterisk, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Code2, Download, FileSymlink, FileText, Globe, ImagePlus, LayoutTemplate, Minus, Printer, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/export/exportNote";
 import type { NoteRef } from "@/lib/editor/noteLinks";
 import { collectFootnotes } from "@/lib/editor/annotations";
+import { foldAll, foldInfo, sameFoldInfo, toggleFold } from "@/lib/editor/foldExtension";
 import { FootnotePanel } from "./FootnotePanel";
 import { NoteLinkPicker } from "./NoteLinkPicker";
 import { parseWords } from "@/lib/spell/service";
@@ -215,6 +216,9 @@ export function OutlineTab({ editor, onJumped }: { editor: Editor; onJumped: () 
     equalityFn: (a, b) => !!a && !!b && sameHeadings(a, b),
   });
   const caret = useEditorState({ editor, selector: ({ editor: e }) => e?.state.selection.from ?? 0 });
+  const folds = useEditorState({ editor, selector: ({ editor: e }) => (e ? foldInfo(e) : []), equalityFn: (a, b) => !!a && !!b && sameFoldInfo(a, b) }) ?? [];
+  const foldAt = new Map(folds.map((f) => [f.pos, f]));
+  const anyFolded = folds.some((f) => f.folded);
   const here = currentHeading(headings, caret);
   const steps = indentSteps(headings);
 
@@ -238,24 +242,48 @@ export function OutlineTab({ editor, onJumped }: { editor: Editor; onJumped: () 
   }
   return (
     <nav aria-label="Outline" className="pt-1">
+      {folds.length > 0 && (
+        <div className="flex gap-1.5 px-1 pb-2">
+          <button type="button" onClick={() => foldAll(editor, "fold")} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line text-xs text-muted hover:bg-hover hover:text-ink">
+            <ChevronsDownUp className="h-3.5 w-3.5" strokeWidth={1.75} /> Fold all
+          </button>
+          <button type="button" disabled={!anyFolded} onClick={() => foldAll(editor, "unfold")} className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line text-xs text-muted hover:bg-hover hover:text-ink disabled:opacity-40">
+            <ChevronsUpDown className="h-3.5 w-3.5" strokeWidth={1.75} /> Unfold all
+          </button>
+        </div>
+      )}
       <ul>
-        {headings.map((h, i) => (
-          <li key={`${h.pos}`}>
-            <button
-              type="button"
-              onClick={() => jump(h.pos)}
-              aria-current={i === here ? "location" : undefined}
-              style={{ paddingLeft: 8 + steps[i] * 14 }}
-              className={cn(
-                "flex min-h-8 w-full items-center rounded-lg py-1.5 pr-2 text-left text-sm transition-colors [@media(hover:none)]:min-h-10",
-                i === here ? "bg-accent-soft text-accent" : "hover:bg-hover",
-                h.level === 1 ? "font-semibold" : h.level === 2 ? "font-medium" : "",
+        {headings.map((h, i) => {
+          const fold = foldAt.get(h.pos);
+          return (
+            <li key={`${h.pos}`} className="flex items-stretch">
+              <button
+                type="button"
+                onClick={() => jump(h.pos)}
+                aria-current={i === here ? "location" : undefined}
+                style={{ paddingLeft: 8 + steps[i] * 14 }}
+                className={cn(
+                  "flex min-h-8 min-w-0 flex-1 items-center rounded-lg py-1.5 pr-2 text-left text-sm transition-colors [@media(hover:none)]:min-h-10",
+                  i === here ? "bg-accent-soft text-accent" : "hover:bg-hover",
+                  h.level === 1 ? "font-semibold" : h.level === 2 ? "font-medium" : "",
+                )}
+              >
+                <span className="line-clamp-2">{h.text}</span>
+              </button>
+              {fold && (
+                <button
+                  type="button"
+                  aria-label={fold.folded ? `Unfold ${h.text}` : `Fold ${h.text}`}
+                  aria-expanded={!fold.folded}
+                  onClick={() => toggleFold(editor, fold.key)}
+                  className="flex w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-ink [@media(hover:none)]:w-10"
+                >
+                  {fold.folded ? <ChevronRight className="h-4 w-4" strokeWidth={1.75} /> : <ChevronDown className="h-4 w-4" strokeWidth={1.75} />}
+                </button>
               )}
-            >
-              <span className="line-clamp-2">{h.text}</span>
-            </button>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );
