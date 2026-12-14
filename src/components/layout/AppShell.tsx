@@ -27,6 +27,11 @@ import { WritingProgress } from "./WritingProgress";
 import { MilestoneWatcher } from "./MilestoneWatcher";
 import { cleanForTemplate, fromBuiltin, fromUserTemplate, templatesFolder, TEMPLATE_FOLDER_NAME } from "@/lib/templates/templates";
 import { uid } from "@/lib/utils";
+import { useCapsules } from "@/hooks/useCapsules";
+import { activeFor, hideSealed, readyCapsules, type Capsule } from "@/lib/capsule/capsule";
+import { openSealed, todayKey } from "@/lib/capsule/capsuleStore";
+import { CapsuleLock } from "./CapsuleLock";
+import { CapsuleView } from "./CapsuleView";
 import type { WorkspaceNode } from "@/lib/types";
 
 const DIM_KEY = "noenotes-focus-dim";
@@ -35,7 +40,20 @@ const QUIET_KEY = "noenotes-quiet";
 const SLASH_KEY = "noenotes-slash";
 
 export function AppShell({ user }: { user: UserInfo }) {
-  const ws = useWorkspace();
+  const realWs = useWorkspace();
+  const { capsules } = useCapsules();
+  // Today's day, kept current so a capsule's countdown and "ready" state change at midnight.
+  const [today, setToday] = useState(() => todayKey());
+  useEffect(() => {
+    const t = window.setInterval(() => setToday(todayKey()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  // The rest of the app sees sealed notes with the capsule's title and no text (so they can't turn up in search, counts or links).
+  // Backups use the real notes.
+  const shownNodes = useMemo(() => hideSealed(realWs.nodes, capsules), [realWs.nodes, capsules]);
+  const ws = useMemo(() => ({ ...realWs, nodes: shownNodes }), [realWs, shownNodes]);
+  const [capsuleView, setCapsuleView] = useState<{ id: string; justOpened: boolean } | null>(null);
+  const [orphan, setOrphan] = useState<Capsule | null>(null);
   const { theme, toggle } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [focusSignal, setFocusSignal] = useState(0);
@@ -126,7 +144,20 @@ export function AppShell({ user }: { user: UserInfo }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const active = ws.nodes.find((n) => n.id === ws.activeId && n.kind === "doc") ?? null;
+  const current = ws.nodes.find((n) => n.id === ws.activeId && n.kind === "doc") ?? null;
+  // A sealed note shows a lock screen instead of the editor.
+  const lockedCapsule = current?.sealedUntil ? activeFor(capsules, canonicalId(current)) : null;
+  const active = current && !lockedCapsule && !orphan ? current : null;
+  useEffect(() => { setOrphan(null); }, [ws.activeId]);
+  const openCapsuleNow = (c: Capsule) => {
+    if (openSealed(c.id)) setCapsuleView({ id: c.id, justOpened: true });
+  };
+  const readyList = readyCapsules(capsules, today).map((c) => ({ id: c.id, title: c.title }));
+  const showCapsuleNote = (id: string) => {
+    const c = capsules.items[id];
+    const note = c ? ws.nodes.find((n) => n.kind === "doc" && canonicalId(n) === c.noteKey) : undefined;
+    if (note) ws.select(note.id); else if (c) setOrphan(c);
+  };
   const runExport = (format: ExportFormat) => {
     if (!active) return;
     setExportMsg(format === "pdf" ? "Getting the note ready to print…" : null);
@@ -150,8 +181,8 @@ export function AppShell({ user }: { user: UserInfo }) {
     ws.importNodes(added);
     return `Saved in your “${TEMPLATE_FOLDER_NAME}” folder.`;
   };
-  const parent = active ? ws.nodes.find((n) => n.id === active.parentId) : null;
-  const crumbs = active ? [...(parent ? [parent.name] : []), active.name || "Untitled"] : [];
+  const parent = current ? ws.nodes.find((n) => n.id === current.parentId) : null;
+  const crumbs = current && !orphan ? [...(parent ? [parent.name] : []), current.name || "Untitled"] : [];
   // Every note, for linking between notes. Each shows the folders it sits in.
   const noteRefs = useMemo(() => {
     const byId = new Map(ws.nodes.map((n) => [n.id, n]));
@@ -213,6 +244,11 @@ export function AppShell({ user }: { user: UserInfo }) {
         open={sidebarOpen && !focus}
         onClose={() => setSidebarOpen(false)}
         ws={ws}
+        allNodes={realWs.nodes}
+        capsules={capsules}
+        today={today}
+        onShowCapsule={setOrphan}
+        onViewArchived={(c) => setCapsuleView({ id: c.id, justOpened: false })}
         user={user}
         onFocusEditor={() => setFocusSignal((n) => n + 1)}
         tagIndex={tagIndex}
@@ -264,6 +300,10 @@ export function AppShell({ user }: { user: UserInfo }) {
         {ws.notice && <NoticeBar message={ws.notice} onDismiss={ws.dismissNotice} />}
         {!ws.ready ? (
           <main className="flex-1" aria-busy="true" />
+        ) : orphan ? (
+          <CapsuleLock capsule={orphan} todayKey={today} onOpen={() => { openCapsuleNow(orphan); setOrphan(null); }} />
+        ) : lockedCapsule ? (
+          <CapsuleLock capsule={lockedCapsule} todayKey={today} onOpen={() => openCapsuleNow(lockedCapsule)} />
         ) : active ? (
           <Editor
             key={`${active.id}:${ws.revision}`}
@@ -297,7 +337,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             }}
           />
         ) : (
-          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} onProgress={() => setProgressOpen(true)} />
+          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} onProgress={() => setProgressOpen(true)} ready={readyList} onReady={showCapsuleNote} />
         )}
       </div>
       {active && !focus && (
@@ -307,6 +347,21 @@ export function AppShell({ user }: { user: UserInfo }) {
           onView={(view) => setRight({ open: true, view })}
           onClose={() => setRight((r) => ({ ...r, open: false }))}
           host={setRailHost}
+        />
+      )}
+      {capsuleView && (
+        <CapsuleView
+          capsuleId={capsuleView.id}
+          justOpened={capsuleView.justOpened}
+          hasNote={(() => { const c = capsules.items[capsuleView.id]; return Boolean(c && ws.nodes.some((n) => n.kind === "doc" && canonicalId(n) === c.noteKey)); })()}
+          onGoToNote={() => {
+            const c = capsules.items[capsuleView.id];
+            const note = c ? ws.nodes.find((n) => n.kind === "doc" && canonicalId(n) === c.noteKey) : undefined;
+            if (note) ws.select(note.id);
+            setCapsuleView(null);
+          }}
+          onCopyAsNote={(name, html) => { ws.createWith(null, name, html); setCapsuleView(null); }}
+          onClose={() => setCapsuleView(null)}
         />
       )}
       {focus && <FocusBar onExit={() => setFocus(false)} timer={timer} goal={goal} words={words} />}

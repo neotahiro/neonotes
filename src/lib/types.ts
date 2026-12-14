@@ -18,6 +18,8 @@ export interface WorkspaceNode {
   content: string;
   /** Present once the node has been saved to Drive. */
   sync?: SyncInfo;
+  /** Only on the copy of a note that the screens see while it is sealed in a time capsule: the day it opens. Never saved. */
+  sealedUntil?: string;
   /** Sort key: notes appear in the order they were created. */
   createdAt: number;
   updatedAt: number;

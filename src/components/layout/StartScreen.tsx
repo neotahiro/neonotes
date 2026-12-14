@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, FilePlus, FileText, LayoutTemplate } from "lucide-react";
+import { CalendarDays, FilePlus, FileText, Hourglass, LayoutTemplate } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { recentNotes, timeAgo } from "@/lib/recent";
 
@@ -9,10 +9,13 @@ interface StartScreenProps {
   onNew: () => void;
   onTemplates?: () => void;
   onProgress?: () => void;
+  /** Time capsules whose day has come. Showing them does not open them. */
+  ready?: { id: string; title: string }[];
+  onReady?: (id: string) => void;
 }
 
 /** Shown when no note is open: a way to begin, and the notes you were last working on. */
-export function StartScreen({ nodes, onOpen, onNew, onTemplates, onProgress }: StartScreenProps) {
+export function StartScreen({ nodes, onOpen, onNew, onTemplates, onProgress, ready = [], onReady }: StartScreenProps) {
   const recent = recentNotes(nodes);
   const now = Date.now();
   const folderOf = (n: WorkspaceNode) => nodes.find((p) => p.id === n.parentId)?.name;
@@ -43,6 +46,18 @@ export function StartScreen({ nodes, onOpen, onNew, onTemplates, onProgress }: S
             </button>
           )}
         </div>
+
+        {ready.length > 0 && onReady && (
+          <section aria-label="Time capsules ready to open" className="rounded-xl border border-line bg-raised px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-medium"><Hourglass className="h-4 w-4 text-accent" strokeWidth={1.75} /> {ready.length === 1 ? "A time capsule is ready to open" : `${ready.length} time capsules are ready to open`}</p>
+            <p className="mt-0.5 text-xs text-muted">Open it whenever you like. It will wait.</p>
+            <ul className="mt-2 flex flex-col gap-0.5">
+              {ready.map((c) => (
+                <li key={c.id}><button type="button" onClick={() => onReady(c.id)} className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover">{c.title}</button></li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {recent.length > 0 && (
           <section aria-label="Recent notes">

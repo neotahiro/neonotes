@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowDownUp, FilePlus, FolderPlus, LayoutTemplate, Search, Star, Trash2 } from "lucide-react";
+import { ArrowDownUp, ChevronRight, FilePlus, FolderPlus, Hourglass, LayoutTemplate, Lock, Search, Star, Trash2 } from "lucide-react";
 import type { Workspace } from "@/hooks/useWorkspace";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
 import { cn, stripHtml } from "@/lib/utils";
@@ -21,6 +21,8 @@ import { Logo } from "@/components/ui/Logo";
 import { MoveDialog } from "@/components/ui/MoveDialog";
 import { TrashDialog } from "@/components/ui/TrashDialog";
 import { ProfileMenu } from "./ProfileMenu";
+import { archivedCapsules, canOpen, formatDay, dayKeyOf, sealedCapsules, type Capsule, type Capsules } from "@/lib/capsule/capsule";
+import { canonicalId } from "@/lib/noteIds";
 
 interface SidebarProps {
   open: boolean;
@@ -36,9 +38,18 @@ interface SidebarProps {
   onTagFilter: (tag: string | null) => void;
   /** Opens the template list; the new note goes in this folder (null: top level). */
   onTemplates?: (parentId: string | null) => void;
+  /** Time capsules, and today's day (YYYY-MM-DD). */
+  capsules: Capsules;
+  today: string;
+  /** Every note as it really is (for backups). `ws.nodes` has sealed notes hidden. */
+  allNodes: WorkspaceNode[];
+  /** A sealed capsule whose note can't be found in the list. */
+  onShowCapsule: (capsule: Capsule) => void;
+  /** An opened capsule from the archive. */
+  onViewArchived: (capsule: Capsule) => void;
 }
 
-export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagFilter, onTagFilter, onTemplates }: SidebarProps) {
+export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagFilter, onTagFilter, onTemplates, capsules, today, allNodes, onShowCapsule, onViewArchived }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -47,6 +58,8 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
   const [targetId, setTargetId] = useState<string | null>(null); // folder that new items are created in
   const [rootMenu, setRootMenu] = useState<DOMRect | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [sealedOpen, setSealedOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   // The width can be changed on a computer by dragging the sidebar's right edge. It is remembered on this device.
   const sidebarWidth = useSidebarWidth();
@@ -160,6 +173,13 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
       })
       .sort(byDisplayOrder);
   }, [filtering, q, wantedTag, ws.nodes, tagIndex]);
+  const sealed = sealedCapsules(capsules);
+  const archived = archivedCapsules(capsules);
+  const readyCount = sealed.filter((c) => canOpen(c, today)).length;
+  const openSealedRow = (c: Capsule) => {
+    const note = ws.nodes.find((n) => n.kind === "doc" && canonicalId(n) === c.noteKey);
+    if (note) { ws.select(note.id); setTargetId(note.parentId); closeOnMobile(); } else onShowCapsule(c);
+  };
   const favorites = ws.nodes.filter((n) => n.kind === "doc" && n.favorite);
   const folderName = (n: WorkspaceNode) => ws.nodes.find((p) => p.id === n.parentId)?.name;
 
@@ -275,6 +295,49 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
                   <div className="flex flex-col gap-0.5">{favorites.map((n) => flatRow(n))}</div>
                 </section>
               )}
+              {(sealed.length > 0 || archived.length > 0) && (
+                <section className="mb-4" aria-label="Sealed notes">
+                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <button type="button" aria-expanded={sealedOpen} onClick={() => setSealedOpen((o) => !o)} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left transition-colors hover:text-ink">
+                      <ChevronRight className={cn("h-3 w-3 transition-transform", sealedOpen && "rotate-90")} strokeWidth={2} />
+                      <Hourglass className="h-3 w-3" strokeWidth={2} /> Sealed
+                      {sealed.length > 0 && (
+                        <span aria-label={`${sealed.length} sealed`} className={cn("ml-auto rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums", readyCount > 0 ? "bg-accent text-paper" : "bg-raised text-muted")}>{sealed.length}</span>
+                      )}
+                    </button>
+                  </h2>
+                  {sealedOpen && (
+                    <div className="flex flex-col gap-0.5">
+                      {sealed.map((c) => (
+                        <button key={c.id} type="button" onClick={() => openSealedRow(c)} className="flex min-h-8 items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-ink transition-colors hover:bg-hover [@media(hover:none)]:min-h-10">
+                          <Lock className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{c.title}</span>
+                            <span className={cn("block truncate text-xs", canOpen(c, today) ? "font-medium text-accent" : "text-muted")}>{canOpen(c, today) ? "Ready to open" : `Opens ${formatDay(c.openOn)}`}</span>
+                          </span>
+                        </button>
+                      ))}
+                      {archived.length > 0 && (
+                        <div className="mt-1 pl-3">
+                          <button type="button" aria-expanded={archiveOpen} onClick={() => setArchiveOpen((o) => !o)} className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted transition-colors hover:text-ink">
+                            <ChevronRight className={cn("h-3 w-3 transition-transform", archiveOpen && "rotate-90")} strokeWidth={2} />
+                            Archive
+                            <span className="ml-auto rounded-full bg-raised px-1.5 py-px text-[10px] tabular-nums">{archived.length}</span>
+                          </button>
+                          {archiveOpen && archived.map((c) => (
+                            <button key={c.id} type="button" onClick={() => onViewArchived(c)} className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-ink transition-colors hover:bg-hover [@media(hover:none)]:min-h-10">
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate">{c.title}</span>
+                                <span className="block truncate text-xs text-muted">Opened {formatDay(dayKeyOf(new Date(c.openedAt ?? 0)))}</span>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
               <section>
                 <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
                   <h2 className="min-w-0 flex-1">
@@ -336,7 +399,7 @@ export function Sidebar({ open, onClose, onFocusEditor, ws, user, tagIndex, tagF
           </button>
         </div>
 
-        <ProfileMenu user={user} nodes={ws.nodes} onImport={ws.importNodes} />
+        <ProfileMenu user={user} nodes={allNodes} onImport={ws.importNodes} />
         {/* Drag this edge to change the width (computers only). Double-click to go back to the usual width. */}
         <div
           role="separator"

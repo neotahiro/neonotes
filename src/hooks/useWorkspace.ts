@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isLockedNode } from "@/lib/capsule/capsule";
+import { getCapsules } from "@/lib/capsule/capsuleStore";
 import { seedNodes } from "@/lib/mock-data";
 import { loadWorkspace, persist } from "@/lib/storage/localStore";
 import { remoteApi } from "@/lib/sync/remote";
@@ -34,6 +36,17 @@ export function useWorkspace() {
   const nodesRef = useRef<WorkspaceNode[]>([]);
   const pendingRef = useRef<string[]>([]);
   const activeRef = useRef<string | null>(null);
+
+  // A note sealed in a time capsule can't be changed, moved or deleted until it opens. This is checked here, in the one
+  // place every change goes through, so no screen or shortcut can get around it.
+  const locked = useCallback((id: string) => {
+    const n = nodesRef.current.find((x) => x.id === id);
+    return !!n && isLockedNode(n, getCapsules());
+  }, []);
+  const holdsLocked = useCallback((ids: Set<string>) => {
+    const caps = getCapsules();
+    return nodesRef.current.some((n) => ids.has(n.id) && isLockedNode(n, caps));
+  }, []);
 
   const mutate = useCallback((fn: (prev: WorkspaceNode[]) => WorkspaceNode[]) => {
     const next = fn(nodesRef.current);
@@ -241,58 +254,69 @@ export function useWorkspace() {
 
   const update = useCallback(
     (id: string, patch: Partial<WorkspaceNode>) => {
+      if (locked(id)) return;
       if (id === activeRef.current) lastEdit.current = Date.now();
       mutate((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)));
     },
-    [mutate],
+    [mutate, locked],
   );
   const rename = useCallback((id: string, name: string) => update(id, { name }), [update]);
   const setContent = useCallback((id: string, content: string) => update(id, { content }), [update]);
   const toggleFavorite = useCallback(
     (id: string) => {
+      if (locked(id)) return;
       mutate((prev) => prev.map((n) => (n.id === id ? { ...n, favorite: !n.favorite, updatedAt: Date.now() } : n)));
     },
-    [mutate],
+    [mutate, locked],
   );
 
   const togglePin = useCallback(
     (id: string) => {
+      if (locked(id)) return;
       mutate((prev) => prev.map((n) => (n.id === id ? { ...n, pinned: !n.pinned, updatedAt: Date.now() } : n)));
     },
-    [mutate],
+    [mutate, locked],
   );
 
   const remove = useCallback(
     (id: string) => {
       const list = nodesRef.current;
       const doomed = descendantIds(list, id);
+      if (holdsLocked(doomed)) {
+        // a sealed note, or a folder with one inside, can't be deleted
+        setNotice("This can’t be deleted yet: a note in it is sealed in a time capsule until its opening day.");
+        return false;
+      }
       // Anything already saved to Drive must be trashed there too.
       const driveIds = list.filter((n) => doomed.has(n.id) && n.sync).map((n) => n.sync!.driveId);
       mutate((prev) => prev.filter((n) => !doomed.has(n.id)));
       if (driveIds.length) mutatePending((p) => [...p, ...driveIds]);
       if (activeRef.current && doomed.has(activeRef.current)) setActive(null);
+      return true;
     },
-    [mutate, mutatePending, setActive],
+    [mutate, mutatePending, setActive, holdsLocked],
   );
 
   /** Moves a note or folder into another folder (or to the top level). Returns false if not allowed. */
   const place = useCallback(
     (id: string, to: Placement) => {
+      if (locked(id)) return false;
       const patches = planPlacement(nodesRef.current, id, to);
       if (!patches) return false;
       mutate((prev) => applyPatches(prev, patches, Date.now()));
       return true;
     },
-    [mutate],
+    [mutate, locked],
   );
 
   /** Moves an item one place up (-1) or down (1) among the items next to it. */
   const step = useCallback((id: string, direction: -1 | 1) => {
+    if (locked(id)) return false;
     const patches = planStep(nodesRef.current, id, direction);
     if (!patches) return false;
     mutate((prev) => applyPatches(prev, patches, Date.now()));
     return true;
-  }, [mutate]);
+  }, [mutate, locked]);
 
   /** Puts everything in one folder (null = the top level) in order, once. */
   const sortFolder = useCallback((parentId: string | null, mode: SortMode) => {
@@ -306,7 +330,7 @@ export function useWorkspace() {
     (id: string, parentId: string | null) => {
       const list = nodesRef.current;
       const node = list.find((n) => n.id === id);
-      if (!node || node.parentId === parentId) return false;
+      if (!node || node.parentId === parentId || locked(id)) return false;
       if (parentId !== null) {
         const target = list.find((n) => n.id === parentId);
         if (!target || target.kind !== "folder") return false;
@@ -318,7 +342,7 @@ export function useWorkspace() {
       mutate((prev) => applyPatches(prev, patches, Date.now()));
       return true;
     },
-    [mutate],
+    [mutate, locked],
   );
 
   // One status for the top bar. A local-storage problem only matters if Drive isn't holding the data either.

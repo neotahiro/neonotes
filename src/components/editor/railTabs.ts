@@ -1,7 +1,7 @@
-import { Asterisk, Download, Hash, History, LayoutTemplate, ListTree, MessageSquare, Paintbrush, Plus, SpellCheck, Table as TableIcon, type LucideIcon } from "lucide-react";
+import { Asterisk, Download, Hash, History, Hourglass, LayoutTemplate, ListTree, MessageSquare, Paintbrush, Plus, SpellCheck, Table as TableIcon, type LucideIcon } from "lucide-react";
 
 /** The tools in the right-hand side panel. */
-export type RailTab = "format" | "outline" | "insert" | "table" | "comments" | "footnote" | "spellcheck" | "statistics" | "templates" | "history" | "export";
+export type RailTab = "format" | "outline" | "insert" | "table" | "comments" | "footnote" | "spellcheck" | "statistics" | "templates" | "history" | "capsule" | "export";
 /** What the panel is showing: one tool, or the list of tools. */
 export type RailView = RailTab | "menu";
 
@@ -16,5 +16,6 @@ export const RAIL_TABS: { id: RailTab; label: string; hint: string; icon: Lucide
   { id: "statistics", label: "Statistics", hint: "Words, reading time, common words", icon: Hash },
   { id: "templates", label: "Templates", hint: "Start from a template or save one", icon: LayoutTemplate },
   { id: "history", label: "Version history", hint: "Earlier versions; go back to one", icon: History },
+  { id: "capsule", label: "Time capsule", hint: "Seal this note until a day you choose", icon: Hourglass },
   { id: "export", label: "Export", hint: "Save this note as a file", icon: Download },
 ];

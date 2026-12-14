@@ -2,11 +2,12 @@
 import { useState } from "react";
 import {
   ArrowDown, ArrowDownAZ, ArrowUp, ArrowUpZA, CalendarArrowDown, CalendarArrowUp, ChevronRight, Ellipsis, FileText, FilePlus,
-  Folder, FolderInput, FolderOpen, Pencil, Pin, Star, Trash2,
+  Folder, FolderInput, FolderOpen, Lock, Pencil, Pin, Star, Trash2,
 } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import type { SortMode } from "@/lib/order";
 import { cn } from "@/lib/utils";
+import { formatDay } from "@/lib/capsule/capsule";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { useTreeDragContext } from "./treeDrag";
 
@@ -56,7 +57,8 @@ export function TreeRow(p: TreeRowProps) {
   const isFolder = node.kind === "folder";
   const [draft, setDraft] = useState(node.name);
   const [menu, setMenu] = useState<DOMRect | null>(null);
-  const Icon = isFolder ? (expanded ? FolderOpen : Folder) : FileText;
+  const sealed = !isFolder && Boolean(node.sealedUntil);
+  const Icon = isFolder ? (expanded ? FolderOpen : Folder) : sealed ? Lock : FileText;
 
   const drag = useTreeDragContext();
   const dnd = drag.bindRow(node, { expanded, flat: Boolean(p.flat), editing });
@@ -124,20 +126,21 @@ export function TreeRow(p: TreeRowProps) {
         <button
           type="button"
           onClick={() => (isFolder ? p.onToggle(node.id) : p.onSelect(node))}
-          onDoubleClick={() => p.onStartRename(node.id)}
+          onDoubleClick={() => { if (!sealed) p.onStartRename(node.id); }}
           className="min-w-0 flex-1 truncate text-left [@media(hover:none)]:pr-7"
         >
           {node.name || "Untitled"}
+          {sealed && node.sealedUntil && <span className="ml-2 text-xs text-muted">Opens {formatDay(node.sealedUntil)}</span>}
           {p.hint && <span className="ml-2 text-xs text-muted">{p.hint}</span>}
         </button>
       )}
 
-      {node.pinned && !editing && (
+      {node.pinned && !editing && !sealed && (
         <Pin aria-label="Pinned" className="h-3 w-3 shrink-0 text-muted [@media(hover:none)]:mr-6" strokeWidth={1.75} />
       )}
 
       {/* One "…" button holds every action. It shows when the pointer is over the row (always on touch screens) and fades over the end of the name. */}
-      {!editing && (
+      {!editing && !sealed && (
         <div
           className={cn(
             "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-r-md bg-gradient-to-l to-transparent pl-6 pr-1 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",

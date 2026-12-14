@@ -48,6 +48,7 @@ import { FormatPanel } from "./FormatPanel";
 import { Folds } from "@/lib/editor/foldExtension";
 import { loadFolds, saveFolds } from "@/lib/editor/foldStore";
 import { HistoryTab } from "./HistoryPanel";
+import { CapsuleTab } from "./CapsulePanel";
 import { useVersionCapture } from "@/hooks/useVersionCapture";
 import { getHistory } from "@/lib/history/store";
 import { bodyOf, lines as noteLines, type Snapshot } from "@/lib/history/history";
@@ -520,6 +521,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                   });
                 }}
               />
+            )}
+            {panel === "capsule" && currentId && (
+              <CapsuleTab noteKey={currentId} noteName={title} getContent={() => joinSettings(editor.getHTML(), settingsRef.current)} />
             )}
             {panel === "export" && <ExportPanel onExport={(f) => onExport?.(f)} />}
           </>,

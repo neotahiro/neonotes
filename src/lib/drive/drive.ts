@@ -406,3 +406,39 @@ export async function writePrefs(token: string, rootId: string, content: string)
     RECORD_MIME,
   );
 }
+
+// ---------- time capsules ----------
+// One small JSON file with every capsule (the sealed copies of notes, messages, reflections). Not tagged as a note.
+
+const CAPSULES_NAME = "time-capsules.json";
+
+async function findCapsulesFile(token: string, rootId: string): Promise<string | null> {
+  const q = `trashed=false and '${rootId}' in parents and appProperties has { key='noenotes' and value='capsules' }`;
+  const found = await driveRequest<{ files: DriveFile[] }>(
+    token,
+    `/files?${new URLSearchParams({ q, fields: "files(id)", orderBy: "createdTime", pageSize: "1", spaces: "drive" })}`,
+  );
+  return found.files[0]?.id ?? null;
+}
+
+/** The saved capsules as text, or null when none have been saved yet. */
+export async function readCapsules(token: string, rootId: string): Promise<string | null> {
+  const id = await findCapsulesFile(token, rootId);
+  return id ? getContent(token, id) : null;
+}
+
+export async function writeCapsules(token: string, rootId: string, content: string): Promise<void> {
+  const id = await findCapsulesFile(token, rootId);
+  if (id) {
+    await upload<DriveFile>(token, `/files/${id}?uploadType=multipart&fields=id`, "PATCH", {}, content, RECORD_MIME);
+    return;
+  }
+  await upload<DriveFile>(
+    token,
+    "/files?uploadType=multipart&fields=id",
+    "POST",
+    { name: CAPSULES_NAME, parents: [rootId], appProperties: { noenotes: "capsules" } },
+    content,
+    RECORD_MIME,
+  );
+}
