@@ -28,7 +28,13 @@ function Card({ editor, comment, active, onActive, onJumped }: { editor: Editor;
   // Clicking a comment takes you to its words in the text and selects them.
   const jump = () => {
     onActive(comment.id);
-    editor.chain().focus().setTextSelection({ from: comment.from, to: comment.to }).scrollIntoView().run();
+    // Select the words (this also opens a folded section that hides them), then bring them to the middle of the screen.
+    editor.chain().focus(null, { scrollIntoView: false }).setTextSelection({ from: comment.from, to: comment.to }).run();
+    const { node } = editor.view.domAtPos(comment.from);
+    const el = node instanceof HTMLElement ? node : node.parentElement;
+    const target = el?.closest("[data-comment-id]") ?? el;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
     onJumped?.();
   };
   const date = shortDate(comment.created);
