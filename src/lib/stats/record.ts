@@ -457,7 +457,7 @@ function midnightCrossed(rec: WritingRecord): boolean {
 }
 
 const isPalindromeDay = (key: string) => {
-  const digits = key.replaceAll("-", "");
+  const digits = key.replace(/-/g, "");
   return digits === [...digits].reverse().join("");
 };
 
@@ -476,9 +476,8 @@ export function milestones(rec: WritingRecord, stats: NoteStats, today: Date): M
   const add = (group: string, target: number, title: string, detail: string, current: number, reachedNow: boolean, o: Opts) => {
     const id = `${o.prefix ?? group}-${target}`;
     const when = rec.achieved[id] ?? null;
-    const secret = o.rarity === "secret";
-    const points = secret ? (o.points ?? 75) : RARITY_POINTS[o.rarity];
-    out.push({ id, group, title, detail, target, current, when, reached: reachedNow || when !== null, rarity: o.rarity, points, secret, ...(o.hint ? { hint: o.hint } : {}) });
+    const points = o.rarity === "secret" ? (o.points ?? 75) : RARITY_POINTS[o.rarity];
+    out.push({ id, group, title, detail, target, current, when, reached: reachedNow || when !== null, rarity: o.rarity, points, secret: o.rarity === "secret", ...(o.hint ? { hint: o.hint } : {}) });
   };
   /** A list of steps of one kind of milestone: [target, rarity, title, extra sentence]. */
   const tiers = (group: string, current: number, steps: [number, Rarity, string, string?][], detail: (t: number) => string, prefix = group, reachedWith = current) => {
