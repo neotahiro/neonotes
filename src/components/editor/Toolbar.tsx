@@ -3,13 +3,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Ellipsis, Highlighter, Indent, Italic,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Ellipsis, Highlighter, Indent, Italic,
   Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Outdent, Quote, Redo2, Strikethrough, Type, Underline, Undo2,
   type LucideIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { runIndent } from "@/lib/editor/indentExtension";
 import { toHex } from "@/lib/editor/palette";
 import { FontPanel, HighlightPanel, TextColorPanel } from "./FormatPanels";
+import { useLastColor } from "@/hooks/useLastColor";
 import { IconButton } from "@/components/ui/IconButton";
 import { useModKey } from "@/hooks/useModKey";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
@@ -59,6 +61,25 @@ interface ToolbarProps {
   onSpacingChange: (next: Spacing) => void;
   /** Phone only: opens the side panel as a sheet. */
   onMore?: () => void;
+}
+
+/** The small arrow beside a colour button: opens the colours to pick another one. */
+function MoreColors({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-expanded={open}
+      onClick={onClick}
+      className={cn(
+        "-ml-1 mr-0.5 inline-flex h-9 w-4 shrink-0 items-center justify-center rounded-md transition-colors [@media(hover:none)]:h-10",
+        open ? "bg-accent-soft text-accent" : "text-muted hover:bg-hover hover:text-ink",
+      )}
+    >
+      <ChevronDown className="h-3 w-3" strokeWidth={2} />
+    </button>
+  );
 }
 
 export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCoveredChange }: ToolbarProps) {
@@ -119,6 +140,23 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
     }),
   });
   const chain = () => editor.chain().focus();
+  const lastText = useLastColor("text");
+  const lastHighlight = useLastColor("highlight");
+
+  // One click puts the last colour you picked on the selected text (or on what you type next); click again to take it off.
+  // The first time, before any colour was picked, it opens the colours instead.
+  const applyLastText = () => {
+    if (!lastText) { toggleFmt("color"); return; }
+    if (s.color === lastText) chain().unsetColor().removeEmptyTextStyle().run();
+    else chain().setColor(lastText).run();
+    setFmt(null);
+  };
+  const applyLastHighlight = () => {
+    if (!lastHighlight) { toggleFmt("highlight"); return; }
+    if (s.highlight === lastHighlight) chain().unsetHighlight().run();
+    else chain().setHighlight({ color: lastHighlight }).run();
+    setFmt(null);
+  };
 
   const openLink = useCallback(() => {
     const existing = (editor.getAttributes("link").href as string | undefined) ?? "";
@@ -283,8 +321,10 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
         <Divider />
         <Group label="Font and colour">
           <IconButton size="lg" icon={Type} label="Font" active={fmt === "font"} onClick={() => toggleFmt("font")} />
-          <IconButton size="lg" icon={TextColorIcon} label="Text colour" active={fmt === "color"} onClick={() => toggleFmt("color")} className="relative" bar={s.color ?? "var(--line-strong)"} />
-          <IconButton size="lg" icon={Highlighter} label="Highlight" active={fmt === "highlight"} onClick={() => toggleFmt("highlight")} className="relative" bar={s.highlight ?? "var(--line-strong)"} />
+          <IconButton size="lg" icon={TextColorIcon} label="Text colour" shortcut="applies the last colour" active={!!lastText && s.color === lastText} onClick={applyLastText} className="relative" bar={lastText ?? s.color ?? "var(--line-strong)"} />
+          <MoreColors label="Choose text colour" open={fmt === "color"} onClick={() => toggleFmt("color")} />
+          <IconButton size="lg" icon={Highlighter} label="Highlight" shortcut="applies the last colour" active={!!lastHighlight && s.highlight === lastHighlight} onClick={applyLastHighlight} className="relative" bar={lastHighlight ?? s.highlight ?? "var(--line-strong)"} />
+          <MoreColors label="Choose highlight colour" open={fmt === "highlight"} onClick={() => toggleFmt("highlight")} />
         </Group>
         <Divider />
         <Group label="Text style">

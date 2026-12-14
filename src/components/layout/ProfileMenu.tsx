@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronsUpDown, LogOut } from "lucide-react";
 import { signOutAction } from "@/app/actions";
 import { clearOfflinePages } from "@/lib/offline";
+import { isLiveSync, setLiveSync } from "@/lib/sync/live";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
 import { BackupItem } from "./BackupItem";
 import { RestoreItem } from "./RestoreItem";
@@ -22,6 +23,8 @@ export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: 
   const [open, setOpen] = useState(false);
   const [drive, setDrive] = useState<DriveState>("idle");
   const box = useRef<HTMLDivElement>(null);
+  const [live, setLive] = useState(true);
+  useEffect(() => setLive(isLiveSync()), [open]);
 
   // Close the menu when the person clicks or taps anywhere else, or presses Escape.
   useEffect(() => {
@@ -69,6 +72,19 @@ export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: 
           >
             {driveText[drive]}
           </p>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover">
+            <span>
+              <span className="block">Live sync</span>
+              <span className="block text-xs text-muted">Check for changes from other devices</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={live}
+              onChange={(e) => { setLive(e.target.checked); setLiveSync(e.target.checked); }}
+              className="h-4 w-4 shrink-0 accent-[var(--accent)]"
+            />
+          </label>
           <BackupItem nodes={nodes} />
           <RestoreItem onImport={onImport} />
           <form action={signOutAction} onSubmit={clearOfflinePages}>

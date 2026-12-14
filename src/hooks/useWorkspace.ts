@@ -26,6 +26,8 @@ export function useWorkspace() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [localStatus, setLocalStatus] = useState<"loading" | "saving" | "saved" | "error">("loading");
+  const lastEdit = useRef(0); // when you last changed the open note
+  const startedAt = useRef(Date.now());
   const [revision, setRevision] = useState(0); // bumps when a pull replaces the open document's text
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -186,8 +188,18 @@ export function useWorkspace() {
 
   const { driveState, hasWork, syncNow } = useDriveSync({
     ready, nodes, pendingDeletes, nodesRef, pendingRef, mutate, mutatePending,
+    // While you are typing in the open note, another device's change to it waits a little instead of replacing your text under you.
+    isBusy: (id) => {
+      if (id !== activeRef.current) return false;
+      const since = Date.now() - lastEdit.current;
+      const typing = since < 8_000;
+      const focused = since < 60_000 && !!document.activeElement?.closest?.(".ProseMirror");
+      return typing || focused;
+    },
     onRefreshed: (id) => {
-      if (activeRef.current === id) setRevision((r) => r + 1);
+      if (activeRef.current !== id) return;
+      setRevision((r) => r + 1);
+      if (Date.now() - startedAt.current > 20_000) setNotice("This note was just updated from another device.");
     },
     onConflict: (copyName) =>
       setNotice(`Two devices changed the same note. Your version stayed, and the other version was kept as “${copyName}”.`),
@@ -229,6 +241,7 @@ export function useWorkspace() {
 
   const update = useCallback(
     (id: string, patch: Partial<WorkspaceNode>) => {
+      if (id === activeRef.current) lastEdit.current = Date.now();
       mutate((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: Date.now() } : n)));
     },
     [mutate],

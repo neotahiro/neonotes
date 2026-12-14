@@ -17,6 +17,8 @@ export interface SyncEnv {
   /** Identifies this browser, so our own earlier saves aren't mistaken for another device's. */
   deviceId: string;
   api: RemoteApi;
+  /** Return true to hold back an update to this note for now (you are typing in it). It is picked up on a later check. */
+  defer?: (id: string) => boolean;
 }
 
 const CONTENT_BATCH = 4;
@@ -25,6 +27,7 @@ const CONTENT_BATCH = 4;
 export async function pullFromDrive(env: SyncEnv): Promise<void> {
   const remote = await env.api.list();
   const plan = planPull(env.nodes(), remote, env.pending(), env.deviceId);
+  if (env.defer) plan.items = plan.items.filter((i) => !(i.refresh && env.defer!(i.node.id)));
 
   const contents = new Map<string, string>();
   const need = plan.items.filter((i) => i.needsContent);

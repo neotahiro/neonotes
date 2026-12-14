@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { cn } from "@/lib/utils";
 import { FONTS, FONT_GROUPS } from "@/lib/editor/fonts";
+import { setLastColor } from "@/lib/editor/lastColors";
 import { HIGHLIGHT_COLORS, TEXT_COLORS, toHex, type Swatch } from "@/lib/editor/palette";
 
 const textButton = "h-8 rounded-md px-2.5 text-xs text-muted transition-colors hover:bg-hover hover:text-ink";
@@ -90,7 +91,7 @@ export function TextColorPanel({ editor, onDone }: { editor: Editor; onDone: () 
       current={color}
       clearLabel="Default"
       onClear={() => { editor.chain().focus().unsetColor().removeEmptyTextStyle().run(); onDone(); }}
-      onPick={(value) => { editor.chain().focus().setColor(value).run(); onDone(); }}
+      onPick={(value) => { setLastColor("text", value); editor.chain().focus().setColor(value).run(); onDone(); }}
     />
   );
 }
@@ -105,7 +106,7 @@ export function HighlightPanel({ editor, onDone }: { editor: Editor; onDone: () 
       current={color}
       clearLabel="None"
       onClear={() => { editor.chain().focus().unsetHighlight().run(); onDone(); }}
-      onPick={(value) => { editor.chain().focus().setHighlight({ color: value }).run(); onDone(); }}
+      onPick={(value) => { setLastColor("highlight", value); editor.chain().focus().setHighlight({ color: value }).run(); onDone(); }}
     />
   );
 }
