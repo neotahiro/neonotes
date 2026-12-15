@@ -30,6 +30,8 @@ import { uid } from "@/lib/utils";
 import { useCapsules } from "@/hooks/useCapsules";
 import { activeFor, hideSealed, readyCapsules, type Capsule } from "@/lib/capsule/capsule";
 import { openSealed, todayKey } from "@/lib/capsule/capsuleStore";
+import { onThisDay } from "@/lib/onThisDay";
+import { useOnThisDaySwitch } from "@/hooks/useOnThisDay";
 import { CapsuleLock } from "./CapsuleLock";
 import { CapsuleView } from "./CapsuleView";
 import type { WorkspaceNode } from "@/lib/types";
@@ -152,6 +154,8 @@ export function AppShell({ user }: { user: UserInfo }) {
   const openCapsuleNow = (c: Capsule) => {
     if (openSealed(c.id)) setCapsuleView({ id: c.id, justOpened: true });
   };
+  const [memoriesOn] = useOnThisDaySwitch();
+  const memories = useMemo(() => (memoriesOn ? onThisDay(ws.nodes, new Date()) : []), [memoriesOn, ws.nodes, today]);
   const readyList = readyCapsules(capsules, today).map((c) => ({ id: c.id, title: c.title }));
   const showCapsuleNote = (id: string) => {
     const c = capsules.items[id];
@@ -337,7 +341,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             }}
           />
         ) : (
-          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} onProgress={() => setProgressOpen(true)} ready={readyList} onReady={showCapsuleNote} />
+          <StartScreen nodes={ws.nodes} onOpen={(n) => ws.select(n.id)} onNew={() => ws.create("doc", null)} onTemplates={() => setTemplates({ parentId: null })} onProgress={() => setProgressOpen(true)} ready={readyList} onReady={showCapsuleNote} memories={memories} />
         )}
       </div>
       {active && !focus && (

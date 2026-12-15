@@ -2,6 +2,7 @@
 import { CalendarDays, FilePlus, FileText, Hourglass, LayoutTemplate } from "lucide-react";
 import type { WorkspaceNode } from "@/lib/types";
 import { recentNotes, timeAgo } from "@/lib/recent";
+import type { Memory } from "@/lib/onThisDay";
 
 interface StartScreenProps {
   nodes: WorkspaceNode[];
@@ -12,10 +13,12 @@ interface StartScreenProps {
   /** Time capsules whose day has come. Showing them does not open them. */
   ready?: { id: string; title: string }[];
   onReady?: (id: string) => void;
+  /** Notes written on today's date in earlier years. */
+  memories?: Memory[];
 }
 
 /** Shown when no note is open: a way to begin, and the notes you were last working on. */
-export function StartScreen({ nodes, onOpen, onNew, onTemplates, onProgress, ready = [], onReady }: StartScreenProps) {
+export function StartScreen({ nodes, onOpen, onNew, onTemplates, onProgress, ready = [], onReady, memories = [] }: StartScreenProps) {
   const recent = recentNotes(nodes);
   const now = Date.now();
   const folderOf = (n: WorkspaceNode) => nodes.find((p) => p.id === n.parentId)?.name;
@@ -54,6 +57,25 @@ export function StartScreen({ nodes, onOpen, onNew, onTemplates, onProgress, rea
             <ul className="mt-2 flex flex-col gap-0.5">
               {ready.map((c) => (
                 <li key={c.id}><button type="button" onClick={() => onReady(c.id)} className="w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover">{c.title}</button></li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {memories.length > 0 && (
+          <section aria-label="On this day">
+            <h2 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">On this day</h2>
+            <ul className="flex flex-col gap-0.5">
+              {memories.map((m) => (
+                <li key={m.node.id}>
+                  <button type="button" onClick={() => onOpen(m.node)} className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-hover">
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-sm">{m.node.name || "Untitled"}</span>
+                      <span className="shrink-0 text-xs text-muted">{m.yearsAgo === 1 ? "1 year ago" : `${m.yearsAgo} years ago`}</span>
+                    </span>
+                    {m.excerpt && <span className="line-clamp-2 font-serif text-sm text-muted">{m.excerpt}</span>}
+                  </button>
+                </li>
               ))}
             </ul>
           </section>

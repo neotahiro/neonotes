@@ -8,6 +8,7 @@ import type { UserInfo, WorkspaceNode } from "@/lib/types";
 import { BackupItem } from "./BackupItem";
 import { RestoreItem } from "./RestoreItem";
 import { cn } from "@/lib/utils";
+import { useOnThisDaySwitch } from "@/hooks/useOnThisDay";
 
 type DriveState = "idle" | "checking" | "connected" | "reauth" | "error";
 
@@ -23,6 +24,7 @@ export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: 
   const [open, setOpen] = useState(false);
   const [drive, setDrive] = useState<DriveState>("idle");
   const box = useRef<HTMLDivElement>(null);
+  const [onThisDay, setOnThisDay] = useOnThisDaySwitch();
   const [live, setLive] = useState(true);
   useEffect(() => setLive(isLiveSync()), [open]);
 
@@ -84,6 +86,13 @@ export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: 
               onChange={(e) => { setLive(e.target.checked); setLiveSync(e.target.checked); }}
               className="h-4 w-4 shrink-0 accent-[var(--accent)]"
             />
+          </label>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover">
+            <span>
+              <span className="block">On this day</span>
+              <span className="block text-xs text-muted">Show notes you wrote on this date in past years</span>
+            </span>
+            <input type="checkbox" role="switch" checked={onThisDay} onChange={(e) => setOnThisDay(e.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--accent)]" />
           </label>
           <BackupItem nodes={nodes} />
           <RestoreItem onImport={onImport} />
