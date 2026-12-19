@@ -49,6 +49,7 @@ import { Folds } from "@/lib/editor/foldExtension";
 import { loadFolds, saveFolds } from "@/lib/editor/foldStore";
 import { HistoryTab } from "./HistoryPanel";
 import { CapsuleTab } from "./CapsulePanel";
+import { CitationsTab } from "./CitationsPanel";
 import { useVersionCapture } from "@/hooks/useVersionCapture";
 import { getHistory } from "@/lib/history/store";
 import { bodyOf, lines as noteLines, type Snapshot } from "@/lib/history/history";
@@ -505,6 +506,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                 }}
               />
             )}
+            {panel === "citations" && <CitationsTab onInsert={(html) => { editor.chain().focus().insertContent(html).run(); }} />}
             {panel === "statistics" && <StatsTab editor={editor} />}
             {panel === "templates" && (
               <TemplatesTab defaultName={title || "Untitled"} onSave={(n) => onSaveTemplate?.(n) ?? ""} onNew={() => onNewFromTemplate?.()} />

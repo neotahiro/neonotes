@@ -442,3 +442,39 @@ export async function writeCapsules(token: string, rootId: string, content: stri
     RECORD_MIME,
   );
 }
+
+// ---------- citations (your library of sources) ----------
+// One small JSON file with every source you have saved. Not tagged as a note.
+
+const CITATIONS_NAME = "citations.json";
+
+async function findCitationsFile(token: string, rootId: string): Promise<string | null> {
+  const q = `trashed=false and '${rootId}' in parents and appProperties has { key='noenotes' and value='citations' }`;
+  const found = await driveRequest<{ files: DriveFile[] }>(
+    token,
+    `/files?${new URLSearchParams({ q, fields: "files(id)", orderBy: "createdTime", pageSize: "1", spaces: "drive" })}`,
+  );
+  return found.files[0]?.id ?? null;
+}
+
+/** The saved library as text, or null when none has been saved yet. */
+export async function readCitations(token: string, rootId: string): Promise<string | null> {
+  const id = await findCitationsFile(token, rootId);
+  return id ? getContent(token, id) : null;
+}
+
+export async function writeCitations(token: string, rootId: string, content: string): Promise<void> {
+  const id = await findCitationsFile(token, rootId);
+  if (id) {
+    await upload<DriveFile>(token, `/files/${id}?uploadType=multipart&fields=id`, "PATCH", {}, content, RECORD_MIME);
+    return;
+  }
+  await upload<DriveFile>(
+    token,
+    "/files?uploadType=multipart&fields=id",
+    "POST",
+    { name: CITATIONS_NAME, parents: [rootId], appProperties: { noenotes: "citations" } },
+    content,
+    RECORD_MIME,
+  );
+}

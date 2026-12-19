@@ -1,0 +1,356 @@
+"use client";
+import { useMemo, useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useCitations } from "@/hooks/useCitations";
+import { buildReferences, checkSource, formatEntry, FULL_DATE, MONTHS, referencesHtml, type Entry } from "@/lib/citations/apa";
+import { deleteSource, putSource, type CitationStatus } from "@/lib/citations/citationStore";
+import { authorsToText, blankSource, liveSources, parseAuthors, SOURCE_TYPES, type Source, type SourceType } from "@/lib/citations/source";
+import { cn, uid } from "@/lib/utils";
+
+interface Props {
+  /** Puts finished text (HTML) into the note at the cursor. */
+  onInsert: (html: string) => void;
+}
+
+type FieldName = "authors" | "date" | "title" | "container" | "volume" | "issue" | "pages" | "edition" | "editors" | "publisher" | "site" | "number" | "doi" | "url" | "retrieved";
+
+interface TypeInfo {
+  label: string;
+  hint: string;
+  labels: Partial<Record<FieldName, string>>;
+  fields: FieldName[];
+}
+
+const TYPES: Record<SourceType, TypeInfo> = {
+  journal: {
+    label: "Journal article", hint: "An article in a scholarly journal.",
+    labels: { title: "Article title", container: "Journal name", pages: "Pages or article number" },
+    fields: ["authors", "date", "title", "container", "volume", "issue", "pages", "doi", "url"],
+  },
+  newspaper: {
+    label: "Newspaper article", hint: "The Guardian, The New York Times and the like, in print or online.",
+    labels: { title: "Article title", container: "Newspaper name", pages: "Pages (print only)" },
+    fields: ["authors", "date", "title", "container", "pages", "url"],
+  },
+  book: {
+    label: "Book", hint: "A whole book, printed or e-book.",
+    labels: { title: "Book title" },
+    fields: ["authors", "date", "title", "edition", "publisher", "doi", "url"],
+  },
+  chapter: {
+    label: "Book chapter", hint: "One chapter in an edited book.",
+    labels: { title: "Chapter title", container: "Book title", pages: "Pages of the chapter" },
+    fields: ["authors", "date", "title", "container", "editors", "edition", "pages", "publisher", "doi", "url"],
+  },
+  report: {
+    label: "Report", hint: "A report by named authors.",
+    labels: { title: "Report title", number: "Report number (optional)" },
+    fields: ["authors", "date", "title", "number", "publisher", "doi", "url"],
+  },
+  agency: {
+    label: "Agency or government report", hint: "A report whose author is an organisation (WHO, a ministry, the World Bank).",
+    labels: { authors: "Agency or organisation", title: "Report title", number: "Report number (optional)", publisher: "Publisher (leave empty if it is the same as the author)" },
+    fields: ["authors", "date", "title", "number", "publisher", "url", "doi"],
+  },
+  website: {
+    label: "Website page", hint: "A page on a website, such as an organisation’s page.",
+    labels: { title: "Page title", site: "Website name" },
+    fields: ["authors", "date", "title", "site", "url", "retrieved"],
+  },
+  news: {
+    label: "News website article", hint: "An article on a news site such as BBC News or Al Jazeera.",
+    labels: { title: "Article title", site: "News site name" },
+    fields: ["authors", "date", "title", "site", "url", "retrieved"],
+  },
+};
+
+const DEFAULT_LABELS: Record<FieldName, string> = {
+  authors: "Authors", date: "Date", title: "Title", container: "Container", volume: "Volume", issue: "Issue", pages: "Pages", edition: "Edition",
+  editors: "Editors of the book", publisher: "Publisher", site: "Website name", number: "Report number", doi: "DOI", url: "Web address (URL)", retrieved: "Retrieved on (only for pages that change)",
+};
+
+const input = "h-9 w-full rounded-lg border border-line bg-paper px-3 text-sm outline-none focus-visible:border-accent";
+const label = "block text-xs font-semibold uppercase tracking-wide text-muted";
+
+/** The sources chosen for the next reference list, kept while the panel is closed and opened again. */
+let chosen = new Set<string>();
+
+/** A finished entry with its italics. */
+function EntryText({ entry }: { entry: Entry }) {
+  return (
+    <>
+      {entry.map((r, n) => (r.italic ? <em key={n}>{r.text}</em> : <span key={n} className={r.link ? "break-all" : undefined}>{r.text}</span>))}
+    </>
+  );
+}
+
+const STATUS_TEXT: Record<CitationStatus, string> = {
+  local: "Saved on this device.",
+  syncing: "Syncing with Google Drive…",
+  synced: "Saved on this device and in Google Drive.",
+  offline: "Saved on this device. It will go to Google Drive when you are online.",
+  signin: "Saved on this device. Sign in again to sync with Google Drive.",
+};
+
+/** Citations: your sources in APA 7, and a reference list ready to put in the note. */
+export function CitationsTab({ onInsert }: Props) {
+  const { library, status } = useCitations();
+  const [draft, setDraft] = useState<{ source: Source; authors: string; editors: string; fresh: boolean } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(chosen);
+  const [find, setFind] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+
+  const sources = useMemo(() => liveSources(library), [library]);
+  const shown = useMemo(() => {
+    const q = find.trim().toLowerCase();
+    if (!q) return sources;
+    return sources.filter((s) => `${s.title} ${s.authors.map((a) => a.family).join(" ")} ${s.year} ${s.container}`.toLowerCase().includes(q));
+  }, [sources, find]);
+
+  const setChosen = (next: Set<string>) => { chosen = next; setPicked(next); setMessage(""); };
+  const picks = sources.filter((s) => picked.has(s.id));
+
+  const startNew = () => { setMessage(""); setDraft({ source: blankSource(`${uid()}${uid()}`, "journal", Date.now()), authors: "", editors: "", fresh: true }); };
+  const startEdit = (s: Source) => { setMessage(""); setDraft({ source: s, authors: authorsToText(s.authors), editors: authorsToText(s.editors), fresh: false }); };
+
+  if (draft) {
+    return (
+      <SourceForm
+        draft={draft}
+        onChange={setDraft}
+        onCancel={() => setDraft(null)}
+        onSave={(s) => {
+          putSource(s);
+          if (draft.fresh) setChosen(new Set([...picked, s.id]));
+          setDraft(null);
+        }}
+      />
+    );
+  }
+
+  const insert = () => {
+    onInsert(referencesHtml(buildReferences(picks)));
+    setMessage(`Reference list with ${picks.length} source${picks.length === 1 ? "" : "s"} added at the cursor.`);
+  };
+
+  return (
+    <div className="space-y-3 pt-1">
+      <button type="button" onClick={startNew} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90">
+        <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Add a source
+      </button>
+
+      {sources.length === 0 ? (
+        <p className="text-sm text-muted">
+          Your library is empty. Add a journal article, book, report or web page and its APA 7 reference is made for you. Your library is shared by all your notes.
+        </p>
+      ) : (
+        <>
+          {sources.length > 6 && (
+            <input value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search your sources" placeholder="Search your sources" className={input} />
+          )}
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>{picked.size ? `${picks.length} chosen for the list` : "Tick the sources for the list"}</span>
+            <span className="flex gap-3">
+              <button type="button" onClick={() => setChosen(new Set(sources.map((s) => s.id)))} className="underline-offset-2 hover:underline">All</button>
+              <button type="button" onClick={() => setChosen(new Set())} className="underline-offset-2 hover:underline">None</button>
+            </span>
+          </div>
+          <ul className="space-y-1.5">
+            {shown.map((s) => {
+              const on = picked.has(s.id);
+              return (
+                <li key={s.id} className={cn("rounded-lg border p-2", on ? "border-accent bg-accent-soft" : "border-line")}>
+                  <div className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      aria-label={`Include in the reference list: ${s.title}`}
+                      onChange={() => { const n = new Set(picked); if (on) n.delete(s.id); else n.add(s.id); setChosen(n); }}
+                      className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                    />
+                    <p className="min-w-0 flex-1 text-sm leading-snug [overflow-wrap:anywhere]"><EntryText entry={formatEntry(s)} /></p>
+                  </div>
+                  {removing === s.id ? (
+                    <div className="mt-2 flex items-center justify-end gap-2 text-sm">
+                      <span className="mr-auto text-muted">Remove from your library?</span>
+                      <button type="button" onClick={() => { deleteSource(s.id); const n = new Set(picked); n.delete(s.id); setChosen(n); setRemoving(null); }} className="h-8 rounded-md px-2.5 text-danger hover:bg-hover">Remove</button>
+                      <button type="button" onClick={() => setRemoving(null)} className="h-8 rounded-md px-2.5 hover:bg-hover">Keep</button>
+                    </div>
+                  ) : (
+                    <div className="mt-1 flex items-center justify-between pl-6">
+                      <span className="text-xs text-muted">{TYPES[s.type].label}</span>
+                      <span className="flex">
+                        <button type="button" aria-label={`Edit: ${s.title}`} onClick={() => startEdit(s)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink"><Pencil className="h-4 w-4" strokeWidth={1.75} /></button>
+                        <button type="button" aria-label={`Remove: ${s.title}`} onClick={() => setRemoving(s.id)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-danger"><Trash2 className="h-4 w-4" strokeWidth={1.75} /></button>
+                      </span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+            {shown.length === 0 && <li className="text-sm text-muted">No source matches.</li>}
+          </ul>
+
+          <div className="space-y-2 border-t border-line pt-3">
+            <button type="button" disabled={picks.length === 0} onClick={insert} className="h-9 w-full rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40">
+              Put reference list in the note{picks.length ? ` (${picks.length})` : ""}
+            </button>
+            <p className="text-xs text-muted">It is sorted A to Z with hanging indents and goes where the cursor is. Click in the note first.</p>
+            {message && <p role="status" className="text-xs">{message}</p>}
+          </div>
+        </>
+      )}
+      <p className="text-xs text-muted">{STATUS_TEXT[status]}</p>
+    </div>
+  );
+}
+
+function Field({ name, id, type, info, source, set }: { name: Exclude<FieldName, "authors" | "editors" | "date">; id: string; type: SourceType; info: TypeInfo; source: Source; set: (patch: Partial<Source>) => void }) {
+  const text = info.labels[name] ?? DEFAULT_LABELS[name];
+  const hints: Partial<Record<FieldName, string>> = {
+    title: "Sentence case: capital letter only on the first word and names.",
+    doi: "e.g. 10.1234/abcd or a doi.org link.",
+    publisher: undefined,
+    edition: "e.g. 2 or 2nd. Leave empty for a first edition.",
+    pages: type === "journal" ? "e.g. 123–145" : undefined,
+  };
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className={label}>{text}</label>
+      <input
+        id={id}
+        type={name === "retrieved" ? "date" : "text"}
+        value={source[name]}
+        onChange={(e) => set({ [name]: e.target.value } as Partial<Source>)}
+        inputMode={name === "url" ? "url" : undefined}
+        autoCapitalize="off"
+        spellCheck={name === "title" || name === "container" || name === "publisher" || name === "site"}
+        className={input}
+      />
+      {hints[name] && <p className="text-xs text-muted">{hints[name]}</p>}
+    </div>
+  );
+}
+
+function SourceForm({ draft, onChange, onCancel, onSave }: {
+  draft: { source: Source; authors: string; editors: string; fresh: boolean };
+  onChange: (d: { source: Source; authors: string; editors: string; fresh: boolean }) => void;
+  onCancel: () => void;
+  onSave: (s: Source) => void;
+}) {
+  const { source, fresh } = draft;
+  const info = TYPES[source.type];
+  const has = (f: FieldName) => info.fields.includes(f);
+  const set = (patch: Partial<Source>) => onChange({ ...draft, source: { ...source, ...patch } });
+  const withEditors = info.fields.includes("editors");
+  const built = useMemo<Source>(
+    () => ({ ...source, authors: parseAuthors(draft.authors), editors: withEditors ? parseAuthors(draft.editors) : [] }),
+    [source, draft.authors, draft.editors, withEditors],
+  );
+  const warnings = checkSource(built);
+  const preview = built.title.trim() ? formatEntry(built) : null;
+  const fullDate = FULL_DATE.includes(source.type);
+
+  return (
+    <div className="space-y-3 pt-1">
+      <p className="text-sm font-medium">{fresh ? "New source" : "Edit source"}</p>
+
+      <div className="space-y-1">
+        <label htmlFor="cit-type" className={label}>Kind of source</label>
+        <select id="cit-type" value={source.type} onChange={(e) => set({ type: e.target.value as SourceType })} className={input}>
+          {SOURCE_TYPES.map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}
+        </select>
+        <p className="text-xs text-muted">{info.hint}</p>
+      </div>
+
+      <section aria-label="This is how it will look" className="rounded-lg border border-line bg-raised p-2.5">
+        <p className={cn(label, "pb-1")}>How it will look</p>
+        <p className="text-sm leading-snug [overflow-wrap:anywhere]">{preview ? <EntryText entry={preview} /> : <span className="text-muted">Fill in the form and it appears here.</span>}</p>
+      </section>
+
+      {has("authors") && (
+        <div className="space-y-1">
+          <label htmlFor="cit-authors" className={label}>{info.labels.authors ?? "Authors"}</label>
+          <textarea
+            id="cit-authors"
+            rows={3}
+            value={draft.authors}
+            onChange={(e) => onChange({ ...draft, authors: e.target.value })}
+            placeholder={source.type === "agency" ? "World Health Organization" : "Smith, Jane A.\nLee, Kim"}
+            className="w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus-visible:border-accent"
+          />
+          <p className="text-xs text-muted">
+            {source.type === "agency" ? "Type the organisation’s name." : "One per line: Family, Given. An organisation is just its name, with no comma. No author? Leave empty."}
+          </p>
+        </div>
+      )}
+
+      {has("date") && (
+        <div className="space-y-1">
+          <p className={label}>{fullDate ? "Date" : "Year"}</p>
+          <div className={cn("grid gap-2", fullDate ? "grid-cols-[1fr_1.4fr_0.8fr]" : "grid-cols-1")}>
+            <input aria-label="Year" inputMode="numeric" placeholder="Year" value={source.year} onChange={(e) => set({ year: e.target.value })} className={input} />
+            {fullDate && (
+              <>
+                <select aria-label="Month" value={source.month} onChange={(e) => set({ month: e.target.value, day: e.target.value ? source.day : "" })} className={input}>
+                  <option value="">Month</option>
+                  {MONTHS.map((m, n) => <option key={m} value={String(n + 1)}>{m}</option>)}
+                </select>
+                <input aria-label="Day" inputMode="numeric" placeholder="Day" value={source.day} disabled={!source.month} onChange={(e) => set({ day: e.target.value })} className={cn(input, "disabled:opacity-50")} />
+              </>
+            )}
+          </div>
+          <p className="text-xs text-muted">No date? Leave the year empty and it shows as n.d. Write “in press” for a work not yet published.</p>
+        </div>
+      )}
+
+      {has("title") && <Field name="title" id="cit-title" type={source.type} info={info} source={source} set={set} />}
+      {has("container") && <Field name="container" id="cit-container" type={source.type} info={info} source={source} set={set} />}
+      {has("editors") && (
+        <div className="space-y-1">
+          <label htmlFor="cit-editors" className={label}>{DEFAULT_LABELS.editors}</label>
+          <textarea
+            id="cit-editors"
+            rows={2}
+            value={draft.editors}
+            onChange={(e) => onChange({ ...draft, editors: e.target.value })}
+            placeholder={"Jones, Alan B.\nPatel, Rina"}
+            className="w-full resize-y rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus-visible:border-accent"
+          />
+          <p className="text-xs text-muted">One per line: Family, Given.</p>
+        </div>
+      )}
+      {(has("volume") || has("issue")) && (
+        <div className="grid grid-cols-2 gap-2">
+          <Field name="volume" id="cit-volume" type={source.type} info={info} source={source} set={set} />
+          <Field name="issue" id="cit-issue" type={source.type} info={info} source={source} set={set} />
+        </div>
+      )}
+      {has("edition") && <Field name="edition" id="cit-edition" type={source.type} info={info} source={source} set={set} />}
+      {has("pages") && <Field name="pages" id="cit-pages" type={source.type} info={info} source={source} set={set} />}
+      {has("number") && <Field name="number" id="cit-number" type={source.type} info={info} source={source} set={set} />}
+      {has("publisher") && <Field name="publisher" id="cit-publisher" type={source.type} info={info} source={source} set={set} />}
+      {has("site") && <Field name="site" id="cit-site" type={source.type} info={info} source={source} set={set} />}
+      {has("doi") && <Field name="doi" id="cit-doi" type={source.type} info={info} source={source} set={set} />}
+      {has("url") && <Field name="url" id="cit-url" type={source.type} info={info} source={source} set={set} />}
+      {has("retrieved") && <Field name="retrieved" id="cit-retrieved" type={source.type} info={info} source={source} set={set} />}
+
+      {warnings.length > 0 && (
+        <section aria-label="Things to check" className="space-y-1 rounded-lg border border-line p-2.5">
+          <p className={label}>Worth checking</p>
+          <ul className="list-disc space-y-1 pl-4 text-xs text-muted">
+            {warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        </section>
+      )}
+
+      <div className="flex gap-2 pb-2">
+        <button type="button" onClick={onCancel} className="h-9 flex-1 rounded-lg border border-line text-sm hover:bg-hover">Cancel</button>
+        <button type="button" disabled={!built.title.trim()} onClick={() => onSave(built)} className="h-9 flex-[2] rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40">
+          Save source
+        </button>
+      </div>
+    </div>
+  );
+}

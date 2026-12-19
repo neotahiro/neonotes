@@ -1,7 +1,7 @@
-import { Asterisk, Download, Hash, History, Hourglass, LayoutTemplate, ListTree, MessageSquare, Paintbrush, Plus, SpellCheck, Table as TableIcon, type LucideIcon } from "lucide-react";
+import { Asterisk, BookMarked, Download, Hash, History, Hourglass, LayoutTemplate, ListTree, MessageSquare, Paintbrush, Plus, SpellCheck, Table as TableIcon, type LucideIcon } from "lucide-react";
 
 /** The tools in the right-hand side panel. */
-export type RailTab = "format" | "outline" | "insert" | "table" | "comments" | "footnote" | "spellcheck" | "statistics" | "templates" | "history" | "capsule" | "export";
+export type RailTab = "format" | "outline" | "insert" | "table" | "comments" | "footnote" | "citations" | "spellcheck" | "statistics" | "templates" | "history" | "capsule" | "export";
 /** What the panel is showing: one tool, or the list of tools. */
 export type RailView = RailTab | "menu";
 
@@ -12,6 +12,7 @@ export const RAIL_TABS: { id: RailTab; label: string; hint: string; icon: Lucide
   { id: "table", label: "Table", hint: "Make or change a table", icon: TableIcon },
   { id: "comments", label: "Comments", hint: "Notes to yourself on your text", icon: MessageSquare },
   { id: "footnote", label: "Footnote", hint: "Add and edit footnotes", icon: Asterisk },
+  { id: "citations", label: "Citations", hint: "Your sources in APA 7; make a reference list", icon: BookMarked },
   { id: "spellcheck", label: "Spellcheck", hint: "Spelling mistakes and My words", icon: SpellCheck },
   { id: "statistics", label: "Statistics", hint: "Words, reading time, common words", icon: Hash },
   { id: "templates", label: "Templates", hint: "Start from a template or save one", icon: LayoutTemplate },
