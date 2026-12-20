@@ -13,7 +13,7 @@ export function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: noStore });
 }
 
-function sameOrigin(req: NextRequest): boolean {
+export function sameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return false;
   try {

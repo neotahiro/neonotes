@@ -311,7 +311,7 @@ export function referencesHtml(list: ListEntry[]): string {
 
 // ---------- checks ----------
 
-const ORG_WORDS = /organi[sz]ation|ministry|department|agency|association|bank|council|commission|institute|university|college|office|bureau|programme|program|fund|union|committee|board|centre|center|service|society|authority|foundation|group|company|inc\b|ltd\b|nations|government|network|forum|panel|unit|survey|statistics/i;
+export const ORG_WORDS = /organi[sz]ation|ministry|department|agency|association|bank|council|commission|institute|university|college|office|bureau|programme|program|fund|union|committee|board|centre|center|service|society|authority|foundation|group|company|inc\b|ltd\b|nations|government|network|forum|panel|unit|survey|statistics/i;
 
 /** Gentle warnings about an entry (never blocks saving). */
 export function checkSource(s: Source): string[] {

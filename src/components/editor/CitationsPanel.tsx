@@ -1,9 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useCitations } from "@/hooks/useCitations";
 import { buildReferences, checkSource, formatEntry, FULL_DATE, MONTHS, referencesHtml, type Entry } from "@/lib/citations/apa";
 import { deleteSource, putSource, type CitationStatus } from "@/lib/citations/citationStore";
+import { sentenceCase, type Candidate } from "@/lib/citations/lookup";
+import { lookupSource } from "@/lib/citations/lookupClient";
 import { authorsToText, blankSource, liveSources, parseAuthors, SOURCE_TYPES, type Source, type SourceType } from "@/lib/citations/source";
 import { cn, uid } from "@/lib/utils";
 
@@ -252,9 +254,73 @@ function SourceForm({ draft, onChange, onCancel, onSave }: {
   const preview = built.title.trim() ? formatEntry(built) : null;
   const fullDate = FULL_DATE.includes(source.type);
 
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notes, setNotes] = useState<string[]>([]);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+
+  const run = async (q: string) => {
+    if (!q.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    setCandidates([]);
+    const res = await lookupSource(q);
+    setBusy(false);
+    if (!res.ok) { setError(res.error); setNotes([]); return; }
+    if (res.kind === "candidates") { setCandidates(res.candidates); setNotes([]); return; }
+    const next: Source = { ...blankSource(source.id, res.patch.type ?? source.type, source.t), ...res.patch, id: source.id };
+    onChange({ ...draft, source: next, authors: authorsToText(next.authors), editors: authorsToText(next.editors) });
+    setNotes(res.notes);
+    setQuery("");
+  };
+
   return (
     <div className="space-y-3 pt-1">
       <p className="text-sm font-medium">{fresh ? "New source" : "Edit source"}</p>
+
+      {fresh && (
+        <section aria-label="Fill in automatically" className="space-y-2 rounded-lg border border-line p-2.5">
+          <label htmlFor="cit-lookup" className={label}>Fill in automatically</label>
+          <div className="flex gap-2">
+            <input
+              id="cit-lookup"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void run(query); } }}
+              placeholder="DOI, web address, ISBN or title"
+              autoCapitalize="off"
+              autoCorrect="off"
+              className={cn(input, "min-w-0 flex-1")}
+            />
+            <button type="button" disabled={busy || !query.trim()} onClick={() => void run(query)} aria-label="Look up" className="flex h-9 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-paper transition-opacity hover:opacity-90 disabled:opacity-40">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" strokeWidth={2} aria-hidden />}
+            </button>
+          </div>
+          <p className="text-xs text-muted">Paste a DOI, a link, an ISBN or a title. You can still change everything below.</p>
+          {error && <p role="alert" className="text-xs">{error}</p>}
+          {candidates.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs text-muted">Pick the right one:</p>
+              <ul className="space-y-1">
+                {candidates.map((c) => (
+                  <li key={c.doi}>
+                    <button type="button" disabled={busy} onClick={() => void run(c.doi)} className="w-full rounded-md border border-line px-2 py-1.5 text-left text-sm hover:bg-hover disabled:opacity-50">
+                      <span className="block [overflow-wrap:anywhere]">{c.title}</span>
+                      <span className="block text-xs text-muted [overflow-wrap:anywhere]">{[c.authors, c.year, c.container].filter(Boolean).join(" · ")}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {notes.length > 0 && (
+            <ul role="status" className="list-disc space-y-1 pl-4 text-xs text-muted">
+              {notes.map((n) => <li key={n}>{n}</li>)}
+            </ul>
+          )}
+        </section>
+      )}
 
       <div className="space-y-1">
         <label htmlFor="cit-type" className={label}>Kind of source</label>
@@ -306,6 +372,11 @@ function SourceForm({ draft, onChange, onCancel, onSave }: {
       )}
 
       {has("title") && <Field name="title" id="cit-title" type={source.type} info={info} source={source} set={set} />}
+      {has("title") && source.title.trim() && sentenceCase(source.title) !== source.title && (
+        <button type="button" onClick={() => set({ title: sentenceCase(source.title) })} className="-mt-1 text-xs text-accent underline-offset-2 hover:underline">
+          Change the title to sentence case (then check names and places)
+        </button>
+      )}
       {has("container") && <Field name="container" id="cit-container" type={source.type} info={info} source={source} set={set} />}
       {has("editors") && (
         <div className="space-y-1">
