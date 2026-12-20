@@ -86,3 +86,21 @@ export function changeSelectedCitation(editor: Editor, library: Library, patch: 
 export function removeSelectedCitation(editor: Editor): void {
   if (selectedCitation(editor)) editor.chain().focus().deleteSelection().run();
 }
+
+/**
+ * Takes you to a citation of this source in the note: selects it and brings it to the middle of the screen.
+ * Each call goes on to the next one in the note, and after the last it starts again. Returns false if the note has none.
+ */
+export function jumpToCitation(editor: Editor, sourceId: string): boolean {
+  const found = scan(editor).cites.filter((c) => c.attrs.ids.includes(sourceId));
+  if (!found.length) return false;
+  const from = editor.state.selection.from;
+  const next = found.find((c) => c.pos > from) ?? found[0];
+  // Selecting it also opens a folded section that hides it.
+  editor.chain().focus(null, { scrollIntoView: false }).setNodeSelection(next.pos).run();
+  const el = editor.view.nodeDOM(next.pos);
+  const target = el instanceof HTMLElement ? el : null;
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target?.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+  return true;
+}

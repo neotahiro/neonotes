@@ -187,6 +187,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const [viewer, setViewer] = useState<{ pictures: ReturnType<typeof collectPictures>; index: number } | null>(null);
   const [activeFootnote, setActiveFootnote] = useState<string | null>(null);
   const [activeComment, setActiveComment] = useState<string | null>(null);
+  const [citationClicks, setCitationClicks] = useState(0);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -282,6 +283,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           }
           // A citation opens the Citations panel, where it can be changed.
           if (target.closest?.("[data-citation]")) {
+            setCitationClicks((n) => n + 1);
             setPanel("citations");
             return false;
           }
@@ -536,7 +538,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                 }}
               />
             )}
-            {panel === "citations" && <CitationsTab editor={editor} />}
+            {panel === "citations" && <CitationsTab editor={editor} focusToken={citationClicks} onJumped={() => { if (window.matchMedia("(max-width: 767px)").matches) setPanel(null); }} />}
             {panel === "statistics" && <StatsTab editor={editor} />}
             {panel === "templates" && (
               <TemplatesTab defaultName={title || "Untitled"} onSave={(n) => onSaveTemplate?.(n) ?? ""} onNew={() => onNewFromTemplate?.()} />
