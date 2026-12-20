@@ -52,7 +52,7 @@ export function syncCitations(editor: Editor, library: Library): { any: boolean;
 export function insertCitation(editor: Editor, sources: Source[], o: CiteOptions): void {
   if (!sources.length) return;
   const single = sources.length === 1;
-  const options: CiteOptions = { mode: o.mode, locator: single ? o.locator : "", prefix: o.mode === "paren" ? o.prefix : "" };
+  const options: CiteOptions = { mode: o.mode, locator: single ? o.locator : "", prefix: o.mode === "paren" ? o.prefix : "", possessive: o.mode === "narr" && o.possessive === true };
   const attrs = { ids: sources.map((s) => s.id).slice(0, 20), ...options, label: citationLabel(sources, yearSuffixes(sources), options) };
   editor.chain().focus().insertContent({ type: "citation", attrs }).run();
 }
@@ -66,7 +66,7 @@ export function selectedCitation(editor: Editor): { pos: number; ids: string[]; 
   const sel = editor.state.selection as { node?: { type: { name: string }; attrs: Record<string, unknown> }; from: number };
   if (!sel.node || sel.node.type.name !== "citation") return null;
   const a = sel.node.attrs as unknown as CiteNodeInfo;
-  return { pos: sel.from, ids: a.ids, options: { mode: a.mode, locator: a.locator, prefix: a.prefix } };
+  return { pos: sel.from, ids: a.ids, options: { mode: a.mode, locator: a.locator, prefix: a.prefix, possessive: a.possessive === true } };
 }
 
 /** Changes the selected citation (how it is written, the page, the words before it). The text is refreshed straight away. */
@@ -76,7 +76,8 @@ export function changeSelectedCitation(editor: Editor, library: Library, patch: 
   const node = editor.state.doc.nodeAt(sel.pos);
   if (!node) return;
   const options = { ...sel.options, ...patch };
-  if (options.mode === "narr") options.prefix = "";
+  if (options.mode !== "paren") options.prefix = "";
+  if (options.mode !== "narr") options.possessive = false;
   const tr = editor.state.tr.setNodeMarkup(sel.pos, undefined, { ...node.attrs, ...options });
   editor.view.dispatch(tr);
   syncCitations(editor, library);

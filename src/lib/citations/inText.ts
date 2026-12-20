@@ -7,12 +7,14 @@ import type { Author, Source, SourceType } from "./source";
  */
 
 export interface CiteOptions {
-  /** "paren": (Smith, 2021). "narr": Smith (2021). */
-  mode: "paren" | "narr";
+  /** "paren": (Smith, 2021). "narr": Smith (2021). "year": (2021), for when the author is named in the sentence. */
+  mode: "paren" | "narr" | "year";
   /** A page or other place in the work: "15", "15-17", "para. 4". */
   locator: string;
   /** Words before the first source in brackets: "see", "e.g.,". */
   prefix: string;
+  /** Narrative only: Smith’s (2021). */
+  possessive?: boolean;
 }
 
 export const ITALIC_TITLE: SourceType[] = ["book", "report", "agency", "website", "news"];
@@ -97,8 +99,14 @@ export function citationLabel(cited: Source[], suffixes: Map<string, string>, o:
   const loc = list.length === 1 ? fmtLocator(o.locator) : "";
   const gs = groups(list, suffixes, o.mode === "narr");
 
+  if (o.mode === "year") {
+    const years = gs.flatMap((g) => g.years);
+    return [t(`(${years.join(", ")}${loc ? `, ${loc}` : ""})`)];
+  }
+
   if (o.mode === "narr") {
-    const pieces = gs.map((g): Run[] => [...g.who.runs, t(` (${g.years.join(", ")}${gs.length === 1 && loc ? `, ${loc}` : ""})`)]);
+    const own = o.possessive === true && gs.length === 1;
+    const pieces = gs.map((g): Run[] => [...g.who.runs, ...(own ? [t("’s")] : []), t(` (${g.years.join(", ")}${gs.length === 1 && loc ? `, ${loc}` : ""})`)]);
     if (pieces.length === 1) return pieces[0];
     const out: Run[] = [];
     pieces.forEach((p, n) => {
@@ -129,7 +137,7 @@ export function snapshotOf(s: Source): Source {
   return { ...s, t: 0, gone: false };
 }
 
-export interface CiteNodeInfo { ids: string[]; mode: "paren" | "narr"; locator: string; prefix: string; label: Run[] }
+export interface CiteNodeInfo { ids: string[]; mode: "paren" | "narr" | "year"; locator: string; prefix: string; possessive?: boolean; label: Run[] }
 
 export interface SyncPlan {
   /** The citation (by position in the order given) whose label must change, with the new label. */

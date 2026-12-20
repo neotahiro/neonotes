@@ -63,8 +63,13 @@ export const Citation = Node.create({
       },
       mode: {
         default: "paren",
-        parseHTML: (el) => (el.getAttribute("data-mode") === "narr" ? "narr" : "paren"),
-        renderHTML: (attrs) => (attrs.mode === "narr" ? { "data-mode": "narr" } : {}),
+        parseHTML: (el) => { const m = el.getAttribute("data-mode"); return m === "narr" || m === "year" ? m : "paren"; },
+        renderHTML: (attrs) => (attrs.mode === "narr" || attrs.mode === "year" ? { "data-mode": attrs.mode } : {}),
+      },
+      possessive: {
+        default: false,
+        parseHTML: (el) => el.getAttribute("data-possessive") === "true",
+        renderHTML: (attrs) => (attrs.possessive ? { "data-possessive": "true" } : {}),
       },
       locator: {
         default: "",

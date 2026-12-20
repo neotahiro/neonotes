@@ -133,3 +133,25 @@ test("sync settles: applying the plan (and reading it back from the saved note) 
   const reloaded = JSON.parse(JSON.stringify({ cites, lists })) as { cites: CiteNodeInfo[]; lists: Source[][] };
   assert.deepEqual(planSync(reloaded.cites, reloaded.lists, lib), { labels: [], lists: [] });
 });
+
+test("possessive and year-only forms", () => {
+  const one = [src("journal", "Rieger, Anna", "2021", "A")];
+  assert.equal(label(one, { ...narr, possessive: true }), "Rieger’s (2021)");
+  assert.equal(label(one, { ...narr, possessive: true, locator: "4" }), "Rieger’s (2021, p. 4)");
+  assert.equal(label([src("journal", "Smith, Jane\nLee, Kim", "2021", "A")], { ...narr, possessive: true }), "Smith and Lee’s (2021)");
+  assert.equal(label([src("journal", "Smith, Jane\nLee, Kim\nRai, Sita", "2021", "A")], { ...narr, possessive: true }), "Smith et al.’s (2021)");
+  assert.equal(label([src("agency", "World Health Organization", "2020", "A")], { ...narr, possessive: true }), "World Health Organization’s (2020)");
+  assert.equal(label(one, { ...paren, possessive: true }), "(Rieger, 2021)"); // only narrative takes it
+  assert.equal(label(one, { mode: "year", locator: "", prefix: "" }), "(2021)");
+  assert.equal(label(one, { mode: "year", locator: "15-17", prefix: "see" }), "(2021, pp. 15–17)");
+  const a = src("journal", "Rai, Sita", "2020", "Alpha study");
+  const b = src("journal", "Rai, Sita", "2020", "Beta study");
+  assert.equal(label([a, b], { mode: "year", locator: "", prefix: "" }), "(2020a, 2020b)");
+  assert.equal(label([src("book", "", "2001", "the collegiate dictionary")], { ...narr, possessive: true }), "The Collegiate Dictionary’s (2001)");
+});
+
+test("sync keeps the possessive form", () => {
+  const a = src("journal", "Rieger, Anna", "2021", "A");
+  const plan = planSync([info([a.id], { mode: "narr", possessive: true })], [], { [a.id]: a });
+  assert.equal(labelText(plan.labels[0].label), "Rieger’s (2021)");
+});

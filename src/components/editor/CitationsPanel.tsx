@@ -101,23 +101,32 @@ const STATUS_TEXT: Record<CitationStatus, string> = {
 };
 
 /** How the next citation is written; kept while the panel is closed and opened again. */
-let citeOptions: CiteOptions = { mode: "paren", locator: "", prefix: "" };
+let citeOptions: CiteOptions = { mode: "paren", locator: "", prefix: "", possessive: false };
 
 /** What a citation of one source would read like, for the button hints. */
-function citationLabelPreview(s: Source, mode: "paren" | "narr"): string {
-  return labelText(citationLabel([s], yearSuffixes([s]), { mode, locator: "", prefix: "" }));
+function citationLabelPreview(s: Source, mode: "paren" | "narr" | "year", possessive = false): string {
+  return labelText(citationLabel([s], yearSuffixes([s]), { mode, locator: "", prefix: "", possessive }));
 }
 
-const seg = "h-8 flex-1 rounded-md text-xs transition-colors";
+const seg = "h-8 flex-1 rounded-md px-1 text-xs transition-colors";
 
 /** How a citation is written: (Smith, 2021) or Smith (2021), the page, and words before it. */
 function CiteControls({ value, onChange, showMode = true }: { value: CiteOptions; onChange: (patch: Partial<CiteOptions>) => void; showMode?: boolean }) {
   return (
     <div className="space-y-2">
-      {showMode && <div role="group" aria-label="How the citation is written" className="flex gap-1 rounded-lg bg-raised p-1">
-        <button type="button" aria-pressed={value.mode === "paren"} onClick={() => onChange({ mode: "paren" })} className={cn(seg, value.mode === "paren" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>(Smith, 2021)</button>
-        <button type="button" aria-pressed={value.mode === "narr"} onClick={() => onChange({ mode: "narr" })} className={cn(seg, value.mode === "narr" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>Smith (2021)</button>
-      </div>}
+      {showMode && (
+        <div role="group" aria-label="How the citation is written" className="flex gap-1 rounded-lg bg-raised p-1">
+          <button type="button" aria-pressed={value.mode === "paren"} onClick={() => onChange({ mode: "paren" })} className={cn(seg, value.mode === "paren" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>(Smith, 2021)</button>
+          <button type="button" aria-pressed={value.mode === "narr"} onClick={() => onChange({ mode: "narr" })} className={cn(seg, value.mode === "narr" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>Smith (2021)</button>
+          <button type="button" aria-pressed={value.mode === "year"} onClick={() => onChange({ mode: "year" })} className={cn(seg, value.mode === "year" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>(2021)</button>
+        </div>
+      )}
+      {(!showMode || value.mode === "narr") && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={value.possessive === true} onChange={(e) => onChange({ possessive: e.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />
+          Possessive: Smith’s (2021)
+        </label>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
           <label htmlFor="cit-locator" className={label}>Page</label>
@@ -125,7 +134,7 @@ function CiteControls({ value, onChange, showMode = true }: { value: CiteOptions
         </div>
         <div className="space-y-1">
           <label htmlFor="cit-prefix" className={label}>Words before</label>
-          <input id="cit-prefix" value={value.prefix} disabled={showMode && value.mode === "narr"} onChange={(e) => onChange({ prefix: e.target.value })} placeholder="see, e.g.," className={cn(input, "disabled:opacity-50")} />
+          <input id="cit-prefix" value={value.prefix} disabled={showMode && value.mode !== "paren"} onChange={(e) => onChange({ prefix: e.target.value })} placeholder="see, e.g.," className={cn(input, "disabled:opacity-50")} />
         </div>
       </div>
     </div>
@@ -197,7 +206,7 @@ export function CitationsTab({ editor, focusToken, onJumped }: Props) {
   }
 
   const changeNext = (patch: Partial<CiteOptions>) => { citeOptions = { ...citeOptions, ...patch }; setOpts(citeOptions); };
-  const cite = (list: Source[], mode: "paren" | "narr" = "paren") => {
+  const cite = (list: Source[], mode: "paren" | "narr" | "year" = "paren") => {
     insertCitation(editor, list, { ...opts, mode });
     syncCitations(editor, library);
     setMessage(list.length === 1 ? "Citation added at the cursor." : `Citation of ${list.length} sources added at the cursor.`);
@@ -237,7 +246,7 @@ export function CitationsTab({ editor, focusToken, onJumped }: Props) {
             <section aria-label="Page and words before the next citation" className="space-y-1.5">
               <p className={label}>Next citation</p>
               <CiteControls value={opts} onChange={changeNext} showMode={false} />
-              <p className="text-xs text-muted">“Cite” writes (Smith, 2021). “Narrative” writes Smith (2021) for use inside a sentence.</p>
+              <p className="text-xs text-muted">“Cite” writes (Smith, 2021). “Narrative” writes Smith (2021) inside a sentence. “Year” writes only (2021), for when you name the author yourself: Smith’s model (2021).</p>
             </section>
           )}
           {sources.length > 6 && (
@@ -292,8 +301,9 @@ export function CitationsTab({ editor, focusToken, onJumped }: Props) {
                       </p>
                       <div className="flex items-center justify-between">
                         <span className="flex gap-1">
-                          <button type="button" title={`Writes ${citationLabelPreview(s, "paren")}`} aria-label={`Cite: ${s.title}`} onClick={() => cite([s], "paren")} className="h-7 rounded-md bg-accent px-2.5 text-xs font-medium text-paper hover:opacity-90">Cite</button>
-                          <button type="button" title={`Writes ${citationLabelPreview(s, "narr")}`} aria-label={`Cite in a sentence: ${s.title}`} onClick={() => cite([s], "narr")} className="h-7 rounded-md border border-line px-2.5 text-xs font-medium hover:bg-hover">Narrative</button>
+                          <button type="button" title={`Writes ${citationLabelPreview(s, "paren")}`} aria-label={`Cite: ${s.title}`} onClick={() => cite([s], "paren")} className="h-7 rounded-md bg-accent px-2 text-xs font-medium text-paper hover:opacity-90">Cite</button>
+                          <button type="button" title={`Writes ${citationLabelPreview(s, "narr", opts.possessive === true)}`} aria-label={`Cite in a sentence: ${s.title}`} onClick={() => cite([s], "narr")} className="h-7 rounded-md border border-line px-2 text-xs font-medium hover:bg-hover">Narrative</button>
+                          <button type="button" title={`Writes ${citationLabelPreview(s, "year")}`} aria-label={`Cite the year only: ${s.title}`} onClick={() => cite([s], "year")} className="h-7 rounded-md border border-line px-2 text-xs font-medium hover:bg-hover">Year</button>
                         </span>
                         <span className="flex">
                           <button type="button" aria-label={`Edit: ${s.title}`} onClick={() => startEdit(s)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink"><Pencil className="h-4 w-4" strokeWidth={1.75} /></button>
