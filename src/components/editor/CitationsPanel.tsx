@@ -1,7 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { Editor } from "@tiptap/core";
 import { Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useCitations } from "@/hooks/useCitations";
+import { citedIds, changeSelectedCitation, hasReferenceList, insertCitation, insertReferenceList, removeSelectedCitation, selectedCitation, syncCitations } from "@/lib/editor/citationSync";
+import type { CiteOptions } from "@/lib/citations/inText";
 import { buildReferences, checkSource, formatEntry, FULL_DATE, MONTHS, referencesHtml, type Entry } from "@/lib/citations/apa";
 import { deleteSource, putSource, type CitationStatus } from "@/lib/citations/citationStore";
 import { sentenceCase, type Candidate } from "@/lib/citations/lookup";
@@ -10,8 +13,7 @@ import { authorsToText, blankSource, liveSources, parseAuthors, SOURCE_TYPES, ty
 import { cn, uid } from "@/lib/utils";
 
 interface Props {
-  /** Puts finished text (HTML) into the note at the cursor. */
-  onInsert: (html: string) => void;
+  editor: Editor;
 }
 
 type FieldName = "authors" | "date" | "title" | "container" | "volume" | "issue" | "pages" | "edition" | "editors" | "publisher" | "site" | "number" | "doi" | "url" | "retrieved";
@@ -94,14 +96,51 @@ const STATUS_TEXT: Record<CitationStatus, string> = {
   signin: "Saved on this device. Sign in again to sync with Google Drive.",
 };
 
-/** Citations: your sources in APA 7, and a reference list ready to put in the note. */
-export function CitationsTab({ onInsert }: Props) {
+/** How the next citation is written; kept while the panel is closed and opened again. */
+let citeOptions: CiteOptions = { mode: "paren", locator: "", prefix: "" };
+
+const seg = "h-8 flex-1 rounded-md text-xs transition-colors";
+
+/** How a citation is written: (Smith, 2021) or Smith (2021), the page, and words before it. */
+function CiteControls({ value, onChange }: { value: CiteOptions; onChange: (patch: Partial<CiteOptions>) => void }) {
+  return (
+    <div className="space-y-2">
+      <div role="group" aria-label="How the citation is written" className="flex gap-1 rounded-lg bg-raised p-1">
+        <button type="button" aria-pressed={value.mode === "paren"} onClick={() => onChange({ mode: "paren" })} className={cn(seg, value.mode === "paren" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>(Smith, 2021)</button>
+        <button type="button" aria-pressed={value.mode === "narr"} onClick={() => onChange({ mode: "narr" })} className={cn(seg, value.mode === "narr" ? "bg-paper font-medium shadow-sm" : "text-muted hover:text-ink")}>Smith (2021)</button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <label htmlFor="cit-locator" className={label}>Page</label>
+          <input id="cit-locator" value={value.locator} onChange={(e) => onChange({ locator: e.target.value })} placeholder="15 or 15–17" className={input} />
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="cit-prefix" className={label}>Words before</label>
+          <input id="cit-prefix" value={value.prefix} disabled={value.mode === "narr"} onChange={(e) => onChange({ prefix: e.target.value })} placeholder="see, e.g.," className={cn(input, "disabled:opacity-50")} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Citations: your sources in APA 7, in-text citations, and a reference list that keeps itself up to date. */
+export function CitationsTab({ editor }: Props) {
   const { library, status } = useCitations();
   const [draft, setDraft] = useState<{ source: Source; authors: string; editors: string; fresh: boolean } | null>(null);
   const [picked, setPicked] = useState<Set<string>>(chosen);
   const [find, setFind] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [opts, setOpts] = useState<CiteOptions>(citeOptions);
+  const [, setTick] = useState(0);
+
+  // Follow the note: which sources it cites, and which citation is selected.
+  useEffect(() => {
+    const bump = () => setTick((n) => n + 1);
+    editor.on("update", bump);
+    editor.on("selectionUpdate", bump);
+    return () => { editor.off("update", bump); editor.off("selectionUpdate", bump); };
+  }, [editor]);
 
   const sources = useMemo(() => liveSources(library), [library]);
   const shown = useMemo(() => {
@@ -112,6 +151,9 @@ export function CitationsTab({ onInsert }: Props) {
 
   const setChosen = (next: Set<string>) => { chosen = next; setPicked(next); setMessage(""); };
   const picks = sources.filter((s) => picked.has(s.id));
+  const cited = new Set(citedIds(editor));
+  const selected = selectedCitation(editor);
+  const hasList = hasReferenceList(editor);
 
   const startNew = () => { setMessage(""); setDraft({ source: blankSource(`${uid()}${uid()}`, "journal", Date.now()), authors: "", editors: "", fresh: true }); };
   const startEdit = (s: Source) => { setMessage(""); setDraft({ source: s, authors: authorsToText(s.authors), editors: authorsToText(s.editors), fresh: false }); };
@@ -131,13 +173,33 @@ export function CitationsTab({ onInsert }: Props) {
     );
   }
 
-  const insert = () => {
-    onInsert(referencesHtml(buildReferences(picks)));
-    setMessage(`Reference list with ${picks.length} source${picks.length === 1 ? "" : "s"} added at the cursor.`);
+  const changeNext = (patch: Partial<CiteOptions>) => { citeOptions = { ...citeOptions, ...patch }; setOpts(citeOptions); };
+  const cite = (list: Source[]) => {
+    insertCitation(editor, list, opts);
+    syncCitations(editor, library);
+    setMessage(list.length === 1 ? "Citation added at the cursor." : `Citation of ${list.length} sources added at the cursor.`);
+  };
+  const addList = () => {
+    insertReferenceList(editor);
+    syncCitations(editor, library);
+    setMessage("Reference list added at the cursor. It updates itself as you cite.");
+  };
+  const addPlainList = () => {
+    editor.chain().focus().insertContent(referencesHtml(buildReferences(picks))).run();
+    setMessage(`Plain reference list with ${picks.length} source${picks.length === 1 ? "" : "s"} added at the cursor.`);
   };
 
   return (
     <div className="space-y-3 pt-1">
+      {selected && (
+        <section aria-label="Selected citation" className="space-y-2 rounded-lg border border-accent bg-accent-soft p-2.5">
+          <p className="text-sm font-medium">Selected citation</p>
+          <CiteControls value={selected.options} onChange={(patch) => changeSelectedCitation(editor, library, patch)} />
+          {selected.ids.length > 1 && <p className="text-xs text-muted">A page applies to a citation of one source.</p>}
+          <button type="button" onClick={() => removeSelectedCitation(editor)} className="h-8 rounded-md px-2.5 text-sm text-danger hover:bg-hover">Remove this citation</button>
+        </section>
+      )}
+
       <button type="button" onClick={startNew} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90">
         <Plus className="h-4 w-4" strokeWidth={2} aria-hidden /> Add a source
       </button>
@@ -148,13 +210,19 @@ export function CitationsTab({ onInsert }: Props) {
         </p>
       ) : (
         <>
+          {!selected && (
+            <section aria-label="How the next citation is written" className="space-y-1.5">
+              <p className={label}>Next citation</p>
+              <CiteControls value={opts} onChange={changeNext} />
+            </section>
+          )}
           {sources.length > 6 && (
             <input value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search your sources" placeholder="Search your sources" className={input} />
           )}
           <div className="flex items-center justify-between text-xs text-muted">
-            <span>{picked.size ? `${picks.length} chosen for the list` : "Tick the sources for the list"}</span>
+            <span>{cited.size ? `${cited.size} cited in this note` : "Nothing cited in this note yet"}</span>
             <span className="flex gap-3">
-              <button type="button" onClick={() => setChosen(new Set(sources.map((s) => s.id)))} className="underline-offset-2 hover:underline">All</button>
+              <button type="button" onClick={() => setChosen(new Set(sources.map((s) => s.id)))} className="underline-offset-2 hover:underline">Tick all</button>
               <button type="button" onClick={() => setChosen(new Set())} className="underline-offset-2 hover:underline">None</button>
             </span>
           </div>
@@ -167,7 +235,7 @@ export function CitationsTab({ onInsert }: Props) {
                     <input
                       type="checkbox"
                       checked={on}
-                      aria-label={`Include in the reference list: ${s.title}`}
+                      aria-label={`Tick to cite together: ${s.title}`}
                       onChange={() => { const n = new Set(picked); if (on) n.delete(s.id); else n.add(s.id); setChosen(n); }}
                       className="mt-1 h-4 w-4 shrink-0 accent-[var(--accent)]"
                     />
@@ -181,8 +249,9 @@ export function CitationsTab({ onInsert }: Props) {
                     </div>
                   ) : (
                     <div className="mt-1 flex items-center justify-between pl-6">
-                      <span className="text-xs text-muted">{TYPES[s.type].label}</span>
-                      <span className="flex">
+                      <span className="text-xs text-muted">{TYPES[s.type].label}{cited.has(s.id) ? " · cited here" : ""}</span>
+                      <span className="flex items-center">
+                        <button type="button" aria-label={`Cite: ${s.title}`} onClick={() => cite([s])} className="mr-1 h-7 rounded-md bg-accent px-2.5 text-xs font-medium text-paper hover:opacity-90">Cite</button>
                         <button type="button" aria-label={`Edit: ${s.title}`} onClick={() => startEdit(s)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-ink"><Pencil className="h-4 w-4" strokeWidth={1.75} /></button>
                         <button type="button" aria-label={`Remove: ${s.title}`} onClick={() => setRemoving(s.id)} className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-danger"><Trash2 className="h-4 w-4" strokeWidth={1.75} /></button>
                       </span>
@@ -195,10 +264,20 @@ export function CitationsTab({ onInsert }: Props) {
           </ul>
 
           <div className="space-y-2 border-t border-line pt-3">
-            <button type="button" disabled={picks.length === 0} onClick={insert} className="h-9 w-full rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-40">
-              Put reference list in the note{picks.length ? ` (${picks.length})` : ""}
+            <button type="button" disabled={picks.length === 0} onClick={() => cite(picks)} className="h-9 w-full rounded-lg border border-line px-3 text-sm hover:bg-hover disabled:opacity-40">
+              Cite the ticked sources together{picks.length ? ` (${picks.length})` : ""}
             </button>
-            <p className="text-xs text-muted">It is sorted A to Z with hanging indents and goes where the cursor is. Click in the note first.</p>
+            {hasList ? (
+              <p className="text-xs text-muted">This note has a reference list. It shows the sources you cite and updates itself.</p>
+            ) : (
+              <button type="button" onClick={addList} className="h-9 w-full rounded-lg bg-accent px-3 text-sm font-medium text-paper transition-opacity hover:opacity-90">
+                Insert reference list
+              </button>
+            )}
+            <p className="text-xs text-muted">Both go where the cursor is, so click in the note first. Click a citation in the note to change it.</p>
+            <button type="button" disabled={picks.length === 0} onClick={addPlainList} className="text-xs text-muted underline-offset-2 hover:underline disabled:opacity-40">
+              Or insert the ticked sources as a plain list that does not update
+            </button>
             {message && <p role="status" className="text-xs">{message}</p>}
           </div>
         </>

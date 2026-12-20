@@ -261,7 +261,7 @@ function sortKey(s: Source): { names: string[]; year: number; title: string } {
   return { names, year: yearOrder(s), title: titleKey(s.title) };
 }
 
-function compareSources(a: Source, b: Source): number {
+export function compareSources(a: Source, b: Source): number {
   const x = sortKey(a);
   const y = sortKey(b);
   for (let k = 0; k < Math.max(x.names.length, y.names.length); k++) {

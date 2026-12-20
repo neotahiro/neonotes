@@ -21,6 +21,9 @@ import TaskItem from "@tiptap/extension-task-item";
 import { FontSize } from "@/lib/editor/fontSizeExtension";
 import { NoteLink } from "@/lib/editor/noteLinkExtension";
 import { Footnote } from "@/lib/editor/footnoteExtension";
+import { Citation, ReferenceList } from "@/lib/editor/citationExtension";
+import { syncCitations } from "@/lib/editor/citationSync";
+import { getLibrary, startCitationSync, subscribe as subscribeLibrary } from "@/lib/citations/citationStore";
 import { Comment } from "@/lib/editor/commentExtension";
 import { DashShortcuts } from "@/lib/editor/dashExtension";
 import { SmartTyping } from "@/lib/editor/typographyExtension";
@@ -208,6 +211,8 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       NoteLink,
       NoteImage,
       Footnote,
+      Citation,
+      ReferenceList,
       Comment,
       DashShortcuts,
       Indent,
@@ -273,6 +278,11 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           if (footnote) {
             setActiveFootnote(footnote.getAttribute("data-footnote-id"));
             setPanel("footnote");
+            return false;
+          }
+          // A citation opens the Citations panel, where it can be changed.
+          if (target.closest?.("[data-citation]")) {
+            setPanel("citations");
             return false;
           }
           const comment = target.closest?.("[data-comment-id]:not([data-resolved])");
@@ -395,6 +405,26 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
     if (editor) syncNoteLinkLabels(editor, notesRef.current);
   }, [editor, noteKey]);
 
+  // Keep in-text citations and the reference list in step with the library and with each other.
+  useEffect(() => {
+    if (!editor) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      timer = undefined;
+      if (editor.isDestroyed) return;
+      if (syncCitations(editor, getLibrary()).any) startCitationSync();
+    };
+    const soon = () => { if (timer === undefined) timer = setTimeout(run, 500); };
+    run();
+    editor.on("update", soon);
+    const stop = subscribeLibrary(soon);
+    return () => {
+      editor.off("update", soon);
+      stop();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [editor]);
+
   // A quiet daily record of words written (kept on this device, not shown yet). The count when the note opens is the starting point.
   const lastWords = useRef<number | null>(null);
   useEffect(() => {
@@ -506,7 +536,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
                 }}
               />
             )}
-            {panel === "citations" && <CitationsTab onInsert={(html) => { editor.chain().focus().insertContent(html).run(); }} />}
+            {panel === "citations" && <CitationsTab editor={editor} />}
             {panel === "statistics" && <StatsTab editor={editor} />}
             {panel === "templates" && (
               <TemplatesTab defaultName={title || "Untitled"} onSave={(n) => onSaveTemplate?.(n) ?? ""} onNew={() => onNewFromTemplate?.()} />

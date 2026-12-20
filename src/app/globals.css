@@ -115,6 +115,12 @@ body { @apply bg-paper font-sans text-ink antialiased; }
 .editor-prose .note-link::before { content: "↗ "; font-size: 0.85em; opacity: 0.8; }
 .editor-prose .note-link[data-missing] { color: var(--muted); text-decoration: line-through; cursor: default; }
 .editor-prose .note-link.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.editor-prose .citation { color: var(--accent); cursor: pointer; border-radius: 4px; padding: 0 0.1em; }
+.editor-prose .citation:hover { background: var(--accent-soft); }
+.editor-prose .citation.ProseMirror-selectednode { outline: 2px solid var(--accent); background: var(--accent-soft); }
+.editor-prose .reference-list { margin: 1em 0; cursor: default; border-radius: 4px; }
+.editor-prose .reference-list.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 4px; }
+#print-root .citation { color: inherit; }
 
 /* Footnotes: numbered automatically by their place in the note */
 .editor-prose { counter-reset: footnote; }

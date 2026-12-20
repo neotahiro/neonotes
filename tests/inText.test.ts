@@ -1,0 +1,135 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { yearSuffixes } from "../src/lib/citations/apa.ts";
+import { citationLabel, fmtLocator, inTextTitle, labelText, planSync, snapshotOf, type CiteNodeInfo, type CiteOptions } from "../src/lib/citations/inText.ts";
+import { blankSource, parseAuthors, type Source, type SourceType } from "../src/lib/citations/source.ts";
+
+let n = 0;
+const src = (type: SourceType, authors: string, year: string, title: string, extra: Partial<Source> = {}): Source =>
+  ({ ...blankSource(`s${++n}`, type, 1), authors: parseAuthors(authors), year, title, ...extra });
+const paren: CiteOptions = { mode: "paren", locator: "", prefix: "" };
+const narr: CiteOptions = { mode: "narr", locator: "", prefix: "" };
+const label = (list: Source[], o: CiteOptions = paren) => labelText(citationLabel(list, yearSuffixes(list), o));
+
+test("one, two, three or more authors; group authors; years", () => {
+  assert.equal(label([src("journal", "Smith, Jane", "2021", "A")]), "(Smith, 2021)");
+  assert.equal(label([src("journal", "Smith, Jane\nLee, Kim", "2021", "A")]), "(Smith & Lee, 2021)");
+  assert.equal(label([src("journal", "Smith, Jane\nLee, Kim\nRai, Sita", "2021", "A")]), "(Smith et al., 2021)");
+  assert.equal(label([src("agency", "World Health Organization", "2020", "A")]), "(World Health Organization, 2020)");
+  assert.equal(label([src("book", "Rai, Sita", "", "A")]), "(Rai, n.d.)");
+  assert.equal(label([src("book", "Rai, Sita", "in press", "A")]), "(Rai, in press)");
+});
+
+test("narrative citations", () => {
+  assert.equal(label([src("journal", "Smith, Jane", "2021", "A")], narr), "Smith (2021)");
+  assert.equal(label([src("journal", "Smith, Jane\nLee, Kim", "2021", "A")], narr), "Smith and Lee (2021)");
+  assert.equal(label([src("journal", "Smith, Jane\nLee, Kim\nRai, Sita", "2021", "A")], narr), "Smith et al. (2021)");
+  assert.equal(label([src("journal", "Smith, Jane", "2021", "A")], { ...narr, locator: "15" }), "Smith (2021, p. 15)");
+});
+
+test("page numbers and words before", () => {
+  const one = [src("journal", "Smith, Jane", "2021", "A")];
+  assert.equal(label(one, { ...paren, locator: "15" }), "(Smith, 2021, p. 15)");
+  assert.equal(label(one, { ...paren, locator: "15-17" }), "(Smith, 2021, pp. 15–17)");
+  assert.equal(label(one, { ...paren, locator: "para. 4" }), "(Smith, 2021, para. 4)");
+  assert.equal(label(one, { ...paren, prefix: "see" }), "(see Smith, 2021)");
+  assert.equal(label(one, { ...paren, prefix: "e.g.,", locator: "3" }), "(e.g., Smith, 2021, p. 3)");
+  assert.equal(fmtLocator(" 12 , 15 "), "pp. 12, 15");
+  assert.equal(fmtLocator(""), "");
+});
+
+test("several sources together: alphabetical, same author joined, locator ignored", () => {
+  const a = src("journal", "Wong, Amy\nLee, Kim", "2019", "W");
+  const b = src("journal", "Smith, Jane", "2020", "S2");
+  const c = src("journal", "Smith, Jane", "2018", "S1");
+  assert.equal(label([a, b, c]), "(Smith, 2018, 2020; Wong & Lee, 2019)");
+  assert.equal(label([a, b, c], { ...paren, locator: "5" }), "(Smith, 2018, 2020; Wong & Lee, 2019)");
+  assert.equal(label([a, b], narr), "Smith (2020) and Wong and Lee (2019)"); // alphabetical, not by year
+});
+
+test("same author and year get a, b", () => {
+  const x = src("journal", "Rai, Sita", "2020", "Beta study");
+  const y = src("journal", "Rai, Sita", "2020", "Alpha study");
+  assert.equal(label([x]), "(Rai, 2020)"); // alone, no letter
+  const both = [x, y];
+  const suffixes = yearSuffixes(both);
+  assert.equal(labelText(citationLabel([x], suffixes, paren)), "(Rai, 2020b)");
+  assert.equal(labelText(citationLabel(both, suffixes, paren)), "(Rai, 2020a, 2020b)");
+});
+
+test("no author: a short title in quotes or in italics", () => {
+  assert.equal(label([src("journal", "", "2020", "sleep and the memory of long-term adults in the city")]), "(“Sleep and the Memory,” 2020)");
+  const book = citationLabel([src("book", "", "2001", "the collegiate dictionary")], new Map(), paren);
+  assert.equal(labelText(book), "(The Collegiate Dictionary, 2001)");
+  assert.deepEqual(book.filter((r) => r.italic).map((r) => r.text), ["The Collegiate Dictionary"]);
+  assert.equal(label([src("news", "", "2020", "Floods hit the valley")], narr), "Floods Hit the Valley (2020)");
+  assert.equal(label([src("newspaper", "", "2020", "Floods hit")], narr), "“Floods Hit” (2020)");
+});
+
+test("short titles", () => {
+  assert.equal(inTextTitle("Effects of sleep on memory in adults: a review"), "Effects of Sleep on Memory");
+  assert.equal(inTextTitle("What is it?"), "What Is It?");
+  assert.equal(inTextTitle("COVID-19 and the iPhone"), "COVID-19 and the iPhone");
+});
+
+// ---------- keeping a note up to date ----------
+
+const info = (ids: string[], over: Partial<CiteNodeInfo> = {}): CiteNodeInfo => ({ ids, mode: "paren", locator: "", prefix: "", label: [{ text: "(old)" }], ...over });
+
+test("sync: labels follow the library", () => {
+  const a = src("journal", "Smith, Jane", "2021", "A");
+  const lib = { [a.id]: a };
+  const plan = planSync([info([a.id])], [], lib);
+  assert.equal(plan.labels.length, 1);
+  assert.equal(labelText(plan.labels[0].label), "(Smith, 2021)");
+  // already right: nothing to do
+  assert.deepEqual(planSync([info([a.id], { label: plan.labels[0].label })], [], lib), { labels: [], lists: [] });
+  // the author's name is corrected in the library
+  const fixed = { ...a, authors: parseAuthors("Smyth, Jane") };
+  assert.equal(labelText(planSync([info([a.id], { label: plan.labels[0].label })], [], { [a.id]: fixed }).labels[0].label), "(Smyth, 2021)");
+});
+
+test("sync: the reference list gets only cited sources, as notes copies", () => {
+  const a = src("journal", "Smith, Jane", "2021", "A");
+  const b = src("journal", "Lee, Kim", "2019", "B");
+  const unused = src("journal", "Rai, Sita", "2018", "C");
+  const lib = { [a.id]: a, [b.id]: b, [unused.id]: unused };
+  const plan = planSync([info([a.id]), info([b.id, a.id])], [[]], lib);
+  assert.equal(plan.lists.length, 1);
+  assert.deepEqual(plan.lists[0].sources.map((s) => s.id).sort(), [a.id, b.id].sort());
+  assert.ok(plan.lists[0].sources.every((s) => s.t === 0 && s.gone === false));
+});
+
+test("sync: a source missing from the library falls back to the note's own copy; with none, nothing changes", () => {
+  const a = src("journal", "Smith, Jane", "2021", "A");
+  const kept = [snapshotOf(a)].sort((p, q) => (p.id < q.id ? -1 : 1));
+  const plan = planSync([info([a.id])], [kept], {}); // library not loaded here
+  assert.equal(labelText(plan.labels[0].label), "(Smith, 2021)");
+  assert.deepEqual(plan.lists, []); // the list still has what it had
+  const none = planSync([info([a.id])], [], {});
+  assert.deepEqual(none, { labels: [], lists: [] });
+  const gone = { ...a, gone: true };
+  assert.equal(planSync([info([a.id])], [kept], { [a.id]: gone }).labels.length, 1); // removed from library: the note's copy is used
+});
+
+test("sync: a list with nothing cited becomes empty; a partly found citation is left alone", () => {
+  const a = src("journal", "Smith, Jane", "2021", "A");
+  const plan = planSync([], [[snapshotOf(a)]], { [a.id]: a });
+  assert.deepEqual(plan.lists, [{ index: 0, sources: [] }]);
+  const b = src("journal", "Lee, Kim", "2019", "B");
+  assert.deepEqual(planSync([info([a.id, b.id])], [], { [a.id]: a }).labels, []);
+});
+
+test("sync settles: applying the plan (and reading it back from the saved note) leaves nothing more to do", () => {
+  const a = src("journal", "Smith, Jane", "2021", "A");
+  const b = src("book", "", "2001", "the collegiate dictionary");
+  const lib = { [a.id]: a, [b.id]: b };
+  let cites = [info([a.id]), info([b.id, a.id], { mode: "narr" })];
+  let lists: Source[][] = [[]];
+  const plan = planSync(cites, lists, lib);
+  cites = cites.map((c, i) => { const u = plan.labels.find((l) => l.index === i); return u ? { ...c, label: u.label } : c; });
+  lists = lists.map((l, i) => { const u = plan.lists.find((x) => x.index === i); return u ? u.sources : l; });
+  // what the note keeps is written out and read back
+  const reloaded = JSON.parse(JSON.stringify({ cites, lists })) as { cites: CiteNodeInfo[]; lists: Source[][] };
+  assert.deepEqual(planSync(reloaded.cites, reloaded.lists, lib), { labels: [], lists: [] });
+});
