@@ -36,6 +36,8 @@ export interface Source {
   site: string;
   /** A report's number. */
   number: string;
+  /** Short name of an organisation that is the only author: "WHO". Used in the text after the first citation. */
+  abbr: string;
   /** A DOI, in any usual spelling. It is shown as https://doi.org/... */
   doi: string;
   url: string;
@@ -111,7 +113,7 @@ export function sanitizeSource(id: unknown, raw: unknown, now = Date.now()): Sou
     title: clean(o.title, LIMITS.title),
     container: clean(o.container, LIMITS.title),
     volume: clean(o.volume, 30), issue: clean(o.issue, 30), pages: clean(o.pages, 60), edition: clean(o.edition, 40),
-    publisher: clean(o.publisher, LIMITS.short), site: clean(o.site, LIMITS.short), number: clean(o.number, 80),
+    publisher: clean(o.publisher, LIMITS.short), site: clean(o.site, LIMITS.short), number: clean(o.number, 80), abbr: clean(o.abbr, 30),
     doi: normalizeDoi(doiText), url: cleanUrl(clean(o.url, LIMITS.url)), retrieved,
   };
 }
@@ -153,7 +155,7 @@ export function liveSources(lib: Library): Source[] {
 export function blankSource(id: string, type: SourceType, now: number): Source {
   return {
     id, type, authors: [], editors: [], year: "", month: "", day: "", title: "", container: "", volume: "", issue: "", pages: "",
-    edition: "", publisher: "", site: "", number: "", doi: "", url: "", retrieved: "", gone: false, t: now,
+    edition: "", publisher: "", site: "", number: "", abbr: "", doi: "", url: "", retrieved: "", gone: false, t: now,
   };
 }
 

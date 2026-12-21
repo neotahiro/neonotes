@@ -155,3 +155,96 @@ test("sync keeps the possessive form", () => {
   const plan = planSync([info([a.id], { mode: "narr", possessive: true })], [], { [a.id]: a });
   assert.equal(labelText(plan.labels[0].label), "Rieger’s (2021)");
 });
+
+// ---------- step 36: short names of organisations, "et al." that tells works apart, initials ----------
+
+const labelsOf = (cites: CiteNodeInfo[], items: Source[]): string[] => {
+  const lib = Object.fromEntries(items.map((s) => [s.id, s]));
+  const plan = planSync(cites, [], lib);
+  return cites.map((c, i) => { const u = plan.labels.find((l) => l.index === i); return labelText(u ? u.label : c.label); });
+};
+const blank = (ids: string[], o: Partial<CiteNodeInfo> = {}): CiteNodeInfo => ({ ids, mode: "paren", locator: "", prefix: "", label: [], ...o });
+
+test("organisation short name: full name first, short name after", () => {
+  const who = src("agency", "World Health Organization", "2020", "A", { abbr: "WHO" });
+  const out = labelsOf([blank([who.id]), blank([who.id]), blank([who.id], { mode: "narr" })], [who]);
+  assert.deepEqual(out, ["(World Health Organization [WHO], 2020)", "(WHO, 2020)", "WHO (2020)"]);
+  // narrative first, then anything
+  const out2 = labelsOf([blank([who.id], { mode: "narr" }), blank([who.id], { mode: "narr", possessive: true }), blank([who.id])], [who]);
+  assert.deepEqual(out2, ["World Health Organization (WHO, 2020)", "WHO’s (2020)", "(WHO, 2020)"]);
+});
+
+test("organisation short name: year-only citations do not count as the first mention, and order is the note's order", () => {
+  const who = src("agency", "World Health Organization", "2020", "A", { abbr: "WHO" });
+  const out = labelsOf([blank([who.id], { mode: "year" }), blank([who.id]), blank([who.id])], [who]);
+  assert.deepEqual(out, ["(2020)", "(World Health Organization [WHO], 2020)", "(WHO, 2020)"]);
+});
+
+test("organisation short name: needs a short name and a lone organisation; two works together", () => {
+  const plain = src("agency", "World Bank", "2020", "A");
+  assert.deepEqual(labelsOf([blank([plain.id]), blank([plain.id])], [plain]), ["(World Bank, 2020)", "(World Bank, 2020)"]);
+  const a = src("agency", "World Health Organization", "2019", "A", { abbr: "WHO" });
+  const b = src("agency", "World Health Organization", "2021", "B", { abbr: "WHO" });
+  assert.deepEqual(labelsOf([blank([a.id, b.id]), blank([a.id])], [a, b]), ["(World Health Organization [WHO], 2019, 2021)", "(WHO, 2019)"]);
+  const twoOrgs = src("agency", "WHO\nUNICEF", "2020", "C", { abbr: "X" });
+  assert.deepEqual(labelsOf([blank([twoOrgs.id])], [twoOrgs]), ["(WHO & UNICEF, 2020)"]);
+  // a note saved before the short name existed
+  const old = { ...a } as Partial<Source>;
+  delete old.abbr;
+  assert.deepEqual(labelsOf([blank([a.id])], [old as Source]), ["(World Health Organization, 2019)"]);
+});
+
+test("et al. lists enough names to tell works apart", () => {
+  const a = src("journal", "Kapoor, A\nBloom, B\nMontez, C\nSmith, D", "2017", "A");
+  const b = src("journal", "Kapoor, A\nBloom, B\nZucker, E\nLee, F", "2017", "B");
+  assert.deepEqual(labelsOf([blank([a.id]), blank([b.id])], [a, b]), ["(Kapoor, Bloom, Montez, et al., 2017)", "(Kapoor, Bloom, Zucker, et al., 2017)"]);
+  assert.deepEqual(labelsOf([blank([a.id], { mode: "narr" }), blank([b.id])], [a, b]), ["Kapoor, Bloom, Montez, et al. (2017)", "(Kapoor, Bloom, Zucker, et al., 2017)"]);
+  // different years: nothing changes
+  const c = src("journal", "Kapoor, A\nBloom, B\nZucker, E\nLee, F", "2018", "C");
+  assert.deepEqual(labelsOf([blank([a.id]), blank([c.id])], [a, c]), ["(Kapoor et al., 2017)", "(Kapoor et al., 2018)"]);
+  // differ at the second name
+  const d = src("journal", "Kapoor, A\nBloom, B\nMontez, C", "2019", "D");
+  const e = src("journal", "Kapoor, A\nChen, G\nMontez, C", "2019", "E");
+  assert.deepEqual(labelsOf([blank([d.id]), blank([e.id])], [d, e]), ["(Kapoor, Bloom, et al., 2019)", "(Kapoor, Chen, et al., 2019)"]);
+  // the same authors twice is a job for 2017a / 2017b, not for more names
+  const f = src("journal", "Kapoor, A\nBloom, B\nMontez, C", "2020", "F1");
+  const g = src("journal", "Kapoor, A\nBloom, B\nMontez, C", "2020", "F2");
+  assert.deepEqual(labelsOf([blank([f.id]), blank([g.id])], [f, g]), ["(Kapoor et al., 2020a)", "(Kapoor et al., 2020b)"]);
+});
+
+test("et al.: when the names run out, all of them are written", () => {
+  const a = src("journal", "Kapoor, A\nBloom, B\nMontez, C", "2017", "A");
+  const b = src("journal", "Kapoor, A\nBloom, B\nMontez, C\nSmith, D", "2017", "B");
+  assert.deepEqual(labelsOf([blank([a.id]), blank([b.id])], [a, b]), ["(Kapoor, Bloom, & Montez, 2017)", "(Kapoor, Bloom, Montez, & Smith, 2017)"]);
+  assert.deepEqual(labelsOf([blank([a.id], { mode: "narr" }), blank([b.id])], [a, b]), ["Kapoor, Bloom, and Montez (2017)", "(Kapoor, Bloom, Montez, & Smith, 2017)"]);
+});
+
+test("initials only when two cited first authors share a surname", () => {
+  const a = src("journal", "Smith, Anna", "2020", "A");
+  const b = src("journal", "Smith, John Paul", "2019", "B");
+  assert.deepEqual(labelsOf([blank([a.id]), blank([b.id])], [a, b]), ["(A. Smith, 2020)", "(J. P. Smith, 2019)"]);
+  assert.deepEqual(labelsOf([blank([a.id], { mode: "narr" }), blank([b.id])], [a, b]), ["A. Smith (2020)", "(J. P. Smith, 2019)"]);
+  assert.deepEqual(labelsOf([blank([a.id, b.id])], [a, b]), ["(A. Smith, 2020; J. P. Smith, 2019)"]);
+  // only one of them cited: no initials
+  assert.deepEqual(labelsOf([blank([a.id])], [a]), ["(Smith, 2020)"]);
+  // same initials: initials would not help, so they are not added
+  const c = src("journal", "Smith, Anna", "2018", "C");
+  const d = src("journal", "Smith, Alice", "2017", "D");
+  assert.deepEqual(labelsOf([blank([c.id]), blank([d.id])], [c, d]), ["(Smith, 2018)", "(Smith, 2017)"]);
+  // a second author who shares a surname with someone cited
+  const e = src("journal", "Lee, Kim\nSmith, Anna", "2016", "E");
+  assert.deepEqual(labelsOf([blank([e.id]), blank([b.id])], [e, b]), ["(Lee & A. Smith, 2016)", "(J. P. Smith, 2019)"]);
+});
+
+test("short names and the other rules settle after one sync", () => {
+  const who = src("agency", "World Health Organization", "2020", "A", { abbr: "WHO" });
+  const a = src("journal", "Smith, Anna", "2020", "A");
+  const b = src("journal", "Smith, John", "2019", "B");
+  const items = [who, a, b];
+  const lib = Object.fromEntries(items.map((s) => [s.id, s]));
+  let cites = [blank([who.id]), blank([a.id]), blank([who.id]), blank([b.id])];
+  const plan = planSync(cites, [], lib);
+  cites = cites.map((c, i) => { const u = plan.labels.find((l) => l.index === i); return u ? { ...c, label: u.label } : c; });
+  assert.deepEqual(planSync(cites, [], lib), { labels: [], lists: [] });
+  assert.deepEqual(cites.map((c) => labelText(c.label)), ["(World Health Organization [WHO], 2020)", "(A. Smith, 2020)", "(WHO, 2020)", "(J. Smith, 2019)"]);
+});

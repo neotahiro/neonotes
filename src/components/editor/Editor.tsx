@@ -22,7 +22,7 @@ import { FontSize } from "@/lib/editor/fontSizeExtension";
 import { NoteLink } from "@/lib/editor/noteLinkExtension";
 import { Footnote } from "@/lib/editor/footnoteExtension";
 import { Citation, ReferenceList } from "@/lib/editor/citationExtension";
-import { syncCitations } from "@/lib/editor/citationSync";
+import { syncCitations, insertCitation } from "@/lib/editor/citationSync";
 import { getLibrary, startCitationSync, subscribe as subscribeLibrary } from "@/lib/citations/citationStore";
 import { Comment } from "@/lib/editor/commentExtension";
 import { DashShortcuts } from "@/lib/editor/dashExtension";
@@ -44,6 +44,8 @@ import { SpellPopup } from "./SpellPopup";
 import { useSpell } from "@/hooks/useSpell";
 import { syncNoteLinkLabels, type NoteRef } from "@/lib/editor/noteLinks";
 import { NoteLinkMenu } from "./NoteLinkMenu";
+import { CiteMenu } from "./CiteMenu";
+import { CiteSuggestion, type CiteSuggestState } from "@/lib/editor/citeSuggestion";
 import { TagChips } from "./TagChips";
 import { createPortal } from "react-dom";
 import type { RailTab, RailView } from "./railTabs";
@@ -157,6 +159,10 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const registerKeys = useCallback((handler: ((e: KeyboardEvent) => boolean) | null) => { keyHandler.current = handler; }, []);
   const [suggest, setSuggest] = useState<NoteLinkSuggestState | null>(null);
   const [suggestDismissed, setSuggestDismissed] = useState(false);
+  const [citeSuggest, setCiteSuggest] = useState<CiteSuggestState | null>(null);
+  const [citeDismissed, setCiteDismissed] = useState(false);
+  const citeKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null);
+  const registerCiteKeys = useCallback((handler: ((e: KeyboardEvent) => boolean) | null) => { citeKeys.current = handler; }, []);
   const slashKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null);
   const registerSlashKeys = useCallback((handler: ((e: KeyboardEvent) => boolean) | null) => { slashKeys.current = handler; }, []);
   const spell = useSpell();
@@ -242,6 +248,20 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           if (!state) setSuggestDismissed(false);
         },
         onKey: (event) => keyHandler.current?.(event) ?? false,
+      }),
+      CiteSuggestion.configure({
+        onChange: (state) => {
+          setCiteSuggest(state);
+          if (!state) setCiteDismissed(false);
+        },
+        onKey: (event) => citeKeys.current?.(event) ?? false,
+        // Only opens when there is a source to cite.
+        isEnabled: () => Object.values(getLibrary().items).some((x) => !x.gone),
+        insert: (id, mode) => {
+          const found = getLibrary().items[id];
+          const ed = editorRef.current;
+          if (ed && found && !found.gone) insertCitation(ed, [found], { mode, locator: "", prefix: "", possessive: false });
+        },
       }),
       TextStyle,
       FontFamily,
@@ -617,6 +637,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
           registerKeys={registerKeys}
           onDismiss={() => setSuggestDismissed(true)}
         />
+      )}
+      {citeSuggest && !citeDismissed && (
+        <CiteMenu state={citeSuggest} registerKeys={registerCiteKeys} onDismiss={() => setCiteDismissed(true)} />
       )}
       {!focusMode && (
       <footer className="flex h-8 shrink-0 items-center justify-between gap-3 border-t border-line px-4 text-xs text-muted">

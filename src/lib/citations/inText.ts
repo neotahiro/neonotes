@@ -1,4 +1,4 @@
-import { compareSources, norm, yearSuffixes, type Run } from "./apa";
+import { compareSources, norm, splitGiven, yearSuffixes, type Run } from "./apa";
 import type { Author, Source, SourceType } from "./source";
 
 /**
@@ -43,11 +43,88 @@ export function inTextTitle(title: string): string {
   return out.join(" ").replace(/[,:;.\-–—]+$/, "");
 }
 
-function authorShort(authors: Author[], narrative: boolean): string {
+/**
+ * What the whole set of cited sources needs, so that two citations never look the same:
+ * initials for authors who share a surname ("A. Smith" and "J. Smith"), and more names for works with
+ * three or more authors that would otherwise both read "Kapoor et al., 2017".
+ */
+export interface Naming {
+  /** Surnames (normalised) that need initials in the text. */
+  initialFor: Set<string>;
+  /** Source id to how many authors to name before "et al.". */
+  names: Map<string, number>;
+}
+
+/** What is known about the other citations in the note when one is written. */
+export interface CiteContext {
+  naming?: Naming;
+  /** Organisations (see abbrKey) that an earlier citation in the note has already introduced with their short name. */
+  later?: Set<string>;
+}
+
+const personKey = (a: Author): string => `${norm(a.family)}|${norm(a.given)}`;
+
+export function namingFor(list: Source[]): Naming {
+  const initialsOf = new Map<string, Set<string>>();
+  for (const s of list) {
+    for (const a of s.authors) {
+      if (a.org) continue;
+      const k = norm(a.family);
+      const ini = norm(splitGiven(a.given).initials.join(""));
+      if (!initialsOf.has(k)) initialsOf.set(k, new Set());
+      (initialsOf.get(k) as Set<string>).add(ini);
+    }
+  }
+  const initialFor = new Set<string>();
+  for (const [k, set] of initialsOf) if (set.size > 1) initialFor.add(k);
+
+  const names = new Map<string, number>();
+  const byFirst = new Map<string, Source[]>();
+  for (const s of list) {
+    if (s.authors.length < 3) continue;
+    const key = `${norm(s.authors[0].family)}#${s.year}`;
+    byFirst.set(key, [...(byFirst.get(key) ?? []), s]);
+  }
+  for (const group of byFirst.values()) {
+    const lists = new Map<string, Source>();
+    for (const s of group) lists.set(s.authors.map(personKey).join(";"), s);
+    if (lists.size < 2) continue;
+    const distinct = [...lists.values()];
+    for (const a of distinct) {
+      let need = 1;
+      for (const b of distinct) {
+        if (a === b) continue;
+        let d = 0;
+        while (d < a.authors.length && d < b.authors.length && personKey(a.authors[d]) === personKey(b.authors[d])) d++;
+        need = Math.max(need, d + 1);
+      }
+      for (const s of group) if (s.authors.map(personKey).join(";") === a.authors.map(personKey).join(";")) names.set(s.id, need);
+    }
+  }
+  return { initialFor, names };
+}
+
+function surname(a: Author, naming?: Naming): string {
+  if (a.org || !naming?.initialFor.has(norm(a.family))) return a.family;
+  const { initials } = splitGiven(a.given);
+  return initials.length ? `${initials.join(" ")} ${a.family}` : a.family;
+}
+
+function authorShort(authors: Author[], narrative: boolean, naming?: Naming, id = ""): string {
   if (authors.length === 0) return "";
-  if (authors.length === 1) return authors[0].family;
-  if (authors.length === 2) return `${authors[0].family} ${narrative ? "and" : "&"} ${authors[1].family}`;
-  return `${authors[0].family} et al.`;
+  const names = authors.map((a) => surname(a, naming));
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} ${narrative ? "and" : "&"} ${names[1]}`;
+  const k = naming?.names.get(id) ?? 1;
+  if (k >= names.length) return `${names.slice(0, -1).join(", ")}, ${narrative ? "and" : "&"} ${names[names.length - 1]}`;
+  return `${names.slice(0, Math.max(1, k)).join(", ")}${k > 1 ? "," : ""} et al.`;
+}
+
+/** The key of an organisation that is the only author of a source with a short name ("WHO"), or "" for any other source. */
+export function abbrKey(s: Source): string {
+  const a = s.authors[0];
+  if (s.authors.length !== 1 || !a.org || !(s.abbr ?? "").trim()) return "";
+  return `org:${norm(a.family)}`;
 }
 
 export function yearText(s: Source, suffix: string): string {
@@ -64,11 +141,21 @@ export function fmtLocator(text: string): string {
   return x;
 }
 
-interface Who { runs: Run[]; comma: boolean; key: string }
+interface Who { runs: Run[]; comma: boolean; key: string; /** Narrative only: the short name that goes in the brackets with the year. */ abbr?: string }
 
 /** How a source is named in the text: its authors, or (with none) the start of its title. */
-function who(s: Source, narrative: boolean): Who {
-  if (s.authors.length) return { runs: [t(authorShort(s.authors, narrative))], comma: false, key: norm(authorShort(s.authors, narrative)) };
+function who(s: Source, narrative: boolean, ctx: CiteContext): Who {
+  if (s.authors.length) {
+    const short = authorShort(s.authors, narrative, ctx.naming, s.id);
+    const key = norm(short);
+    const ak = abbrKey(s);
+    if (ak) {
+      const abbr = (s.abbr ?? "").trim();
+      if (ctx.later?.has(ak)) return { runs: [t(abbr)], comma: false, key };
+      return narrative ? { runs: [t(short)], comma: false, key, abbr } : { runs: [t(`${short} [${abbr}]`)], comma: false, key };
+    }
+    return { runs: [t(short)], comma: false, key };
+  }
   const title = inTextTitle(s.title);
   const key = `title:${norm(title)}`;
   if (ITALIC_TITLE.includes(s.type)) return { runs: [i(title)], comma: false, key };
@@ -77,10 +164,10 @@ function who(s: Source, narrative: boolean): Who {
 
 interface Group { who: Who; years: string[] }
 
-function groups(list: Source[], suffixes: Map<string, string>, narrative: boolean): Group[] {
+function groups(list: Source[], suffixes: Map<string, string>, narrative: boolean, ctx: CiteContext): Group[] {
   const out: Group[] = [];
   for (const s of list) {
-    const w = who(s, narrative);
+    const w = who(s, narrative, ctx);
     const year = yearText(s, suffixes.get(s.id) ?? "");
     const last = out[out.length - 1];
     if (last && last.who.key === w.key) last.years.push(year);
@@ -93,11 +180,11 @@ function groups(list: Source[], suffixes: Map<string, string>, narrative: boolea
  * The text of one citation for these sources (all of them cited together), in the order APA wants:
  * alphabetical, with works by the same author joined: (Smith, 2018, 2020; Wong & Lee, 2019).
  */
-export function citationLabel(cited: Source[], suffixes: Map<string, string>, o: CiteOptions): Run[] {
+export function citationLabel(cited: Source[], suffixes: Map<string, string>, o: CiteOptions, ctx: CiteContext = {}): Run[] {
   const list = [...cited].sort(compareSources);
   if (!list.length) return [t("(?)")];
   const loc = list.length === 1 ? fmtLocator(o.locator) : "";
-  const gs = groups(list, suffixes, o.mode === "narr");
+  const gs = groups(list, suffixes, o.mode === "narr", ctx);
 
   if (o.mode === "year") {
     const years = gs.flatMap((g) => g.years);
@@ -106,7 +193,7 @@ export function citationLabel(cited: Source[], suffixes: Map<string, string>, o:
 
   if (o.mode === "narr") {
     const own = o.possessive === true && gs.length === 1;
-    const pieces = gs.map((g): Run[] => [...g.who.runs, ...(own ? [t("’s")] : []), t(` (${g.years.join(", ")}${gs.length === 1 && loc ? `, ${loc}` : ""})`)]);
+    const pieces = gs.map((g): Run[] => [...g.who.runs, ...(own ? [t("’s")] : []), t(` (${g.who.abbr ? `${g.who.abbr}, ` : ""}${g.years.join(", ")}${gs.length === 1 && loc ? `, ${loc}` : ""})`)]);
     if (pieces.length === 1) return pieces[0];
     const out: Run[] = [];
     pieces.forEach((p, n) => {
@@ -167,11 +254,24 @@ export function planSync(cites: CiteNodeInfo[], lists: Source[][], library: Reco
   }
   const sources = [...resolved.values()];
   const suffixes = yearSuffixes(sources);
+  const naming = namingFor(sources);
+  const introduced = new Set<string>();
   const labels: SyncPlan["labels"] = [];
+  // Citations are taken in the order they appear in the note: the first one to name an organisation spells it out in full.
   cites.forEach((c, index) => {
     const found = c.ids.map((id) => resolved.get(id)).filter((s): s is Source => !!s);
     if (!found.length || found.length !== c.ids.length) return;
-    const label = citationLabel(found, suffixes, c);
+    const later = new Set<string>();
+    if (c.mode !== "year") {
+      const now = new Set<string>();
+      for (const s of found) {
+        const k = abbrKey(s);
+        if (!k) continue;
+        if (introduced.has(k) && !now.has(k)) later.add(k);
+        else { introduced.add(k); now.add(k); }
+      }
+    }
+    const label = citationLabel(found, suffixes, c, { naming, later });
     if (!same(label, c.label)) labels.push({ index, label });
   });
   const wanted = [...sources].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

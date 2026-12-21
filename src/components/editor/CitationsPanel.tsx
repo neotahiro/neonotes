@@ -20,7 +20,7 @@ interface Props {
   onJumped?: () => void;
 }
 
-type FieldName = "authors" | "date" | "title" | "container" | "volume" | "issue" | "pages" | "edition" | "editors" | "publisher" | "site" | "number" | "doi" | "url" | "retrieved";
+type FieldName = "authors" | "date" | "title" | "container" | "volume" | "issue" | "pages" | "edition" | "editors" | "publisher" | "site" | "number" | "abbr" | "doi" | "url" | "retrieved";
 
 interface TypeInfo {
   label: string;
@@ -74,7 +74,7 @@ const TYPES: Record<SourceType, TypeInfo> = {
 
 const DEFAULT_LABELS: Record<FieldName, string> = {
   authors: "Authors", date: "Date", title: "Title", container: "Container", volume: "Volume", issue: "Issue", pages: "Pages", edition: "Edition",
-  editors: "Editors of the book", publisher: "Publisher", site: "Website name", number: "Report number", doi: "DOI", url: "Web address (URL)", retrieved: "Retrieved on (only for pages that change)",
+  editors: "Editors of the book", publisher: "Publisher", site: "Website name", number: "Report number", abbr: "Short name of the organisation (optional)", doi: "DOI", url: "Web address (URL)", retrieved: "Retrieved on (only for pages that change)",
 };
 
 const input = "h-9 w-full rounded-lg border border-line bg-paper px-3 text-sm outline-none focus-visible:border-accent";
@@ -352,7 +352,7 @@ function Field({ name, id, type, info, source, set }: { name: Exclude<FieldName,
   const hints: Partial<Record<FieldName, string>> = {
     title: "Sentence case: capital letter only on the first word and names.",
     doi: "e.g. 10.1234/abcd or a doi.org link.",
-    publisher: undefined,
+    abbr: "e.g. WHO. The text then says World Health Organization [WHO] the first time and just WHO after that.",
     edition: "e.g. 2 or 2nd. Leave empty for a first edition.",
     pages: type === "journal" ? "e.g. 123–145" : undefined,
   };
@@ -540,6 +540,7 @@ function SourceForm({ draft, onChange, onCancel, onSave }: {
       {has("edition") && <Field name="edition" id="cit-edition" type={source.type} info={info} source={source} set={set} />}
       {has("pages") && <Field name="pages" id="cit-pages" type={source.type} info={info} source={source} set={set} />}
       {has("number") && <Field name="number" id="cit-number" type={source.type} info={info} source={source} set={set} />}
+      {built.authors.length === 1 && built.authors[0].org && <Field name="abbr" id="cit-abbr" type={source.type} info={info} source={source} set={set} />}
       {has("publisher") && <Field name="publisher" id="cit-publisher" type={source.type} info={info} source={source} set={set} />}
       {has("site") && <Field name="site" id="cit-site" type={source.type} info={info} source={source} set={set} />}
       {has("doi") && <Field name="doi" id="cit-doi" type={source.type} info={info} source={source} set={set} />}
