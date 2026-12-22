@@ -27,6 +27,8 @@ import { getLibrary, startCitationSync, subscribe as subscribeLibrary } from "@/
 import { Comment } from "@/lib/editor/commentExtension";
 import { DashShortcuts } from "@/lib/editor/dashExtension";
 import { SmartTyping } from "@/lib/editor/typographyExtension";
+import { Subscript, Superscript } from "@/lib/editor/scriptExtension";
+import { SymbolShortcuts } from "@/lib/editor/symbolShortcutsExtension";
 import { FindReplace } from "@/lib/editor/findExtension";
 import { NoteImage } from "@/lib/editor/noteImageExtension";
 import { collectPictures, imageFilesFrom, insertImages } from "@/lib/editor/imageNodes";
@@ -111,6 +113,7 @@ interface EditorProps {
   typewriter?: boolean;
   /** The "/" menu for inserting blocks. On unless switched off. */
   slashMenu?: boolean;
+  symbolShortcuts?: boolean;
   /** Saves this note as a file (used by the Export tab of the side panel). */
   onExport?: (format: ExportFormat) => void;
   /** Saves this note as one of your templates; returns a message to show. */
@@ -133,7 +136,7 @@ interface EditorProps {
   onFindClose?: () => void;
 }
 
-export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, onExport, onSaveTemplate, onNewFromTemplate, railOpen = false, railView = "menu", onRail, onToggleRail, railHost = null, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
+export function Editor({ focusSignal, title, content, onTitleChange, onContentChange, focusMode = false, dimOthers = false, onWordCount, notes = [], currentId, onOpenNote, onTagClick, typewriter = false, slashMenu = true, symbolShortcuts = false, onExport, onSaveTemplate, onNewFromTemplate, railOpen = false, railView = "menu", onRail, onToggleRail, railHost = null, findOpen = false, findSignal = 0, onFindClose }: EditorProps) {
   // The note's settings (spacing, word goal) are saved at the start of its text; split them off before the editor sees the text.
   const [initial] = useState(() => splitSettings(content));
   const settings = splitSettings(content).settings;
@@ -172,6 +175,8 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   const [spellClick, setSpellClick] = useState<SpellClick | null>(null);
   const [slash, setSlash] = useState<SlashState | null>(null);
   const [slashDismissed, setSlashDismissed] = useState(false);
+  const symbolKeysOn = useRef(symbolShortcuts);
+  symbolKeysOn.current = symbolShortcuts;
   const slashOn = useRef(slashMenu);
   slashOn.current = slashMenu;
   const panel: RailTab | null = railOpen && railView !== "menu" ? railView : null;
@@ -225,6 +230,9 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Indent,
       Caption,
       SmartTyping,
+      SymbolShortcuts.configure({ isEnabled: () => symbolKeysOn.current }),
+      Superscript,
+      Subscript,
       FindReplace,
       Folds.configure({ initial: () => loadFolds(currentId), onChange: (keys) => saveFolds(currentId, keys) }),
       SpellCheck.configure({

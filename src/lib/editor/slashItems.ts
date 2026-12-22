@@ -4,7 +4,7 @@ export type SlashId =
   | "h1" | "h2" | "h3" | "paragraph"
   | "bullet" | "numbered" | "checklist"
   | "quote" | "divider" | "code" | "table"
-  | "picture" | "notelink";
+  | "picture" | "notelink" | "symbol";
 
 export interface SlashItem {
   id: SlashId;
@@ -27,8 +27,12 @@ export const SLASH_ITEMS: SlashItem[] = [
   { id: "code", label: "Code block", hint: "Fixed-width text", keywords: ["pre", "snippet", "monospace"] },
   { id: "table", label: "Table", hint: "3 × 3 grid", keywords: ["grid", "rows", "columns"] },
   { id: "picture", label: "Picture", hint: "Add a picture from this device", keywords: ["image", "photo", "img"] },
+  { id: "symbol", label: "Symbol", hint: "Math, science, currency, special characters", keywords: ["special", "character", "math", "currency", "greek", "omega", "euro", "arrow", "emoji"] },
   { id: "notelink", label: "Link to note", hint: "Link to another note", keywords: ["wiki", "reference", "[["] },
 ];
+
+/** The page-wide signal that opens the symbol picker (sent by the "/symbol" command, heard by the toolbar). */
+export const OPEN_SYMBOLS = "noenotes-open-symbols";
 
 const norm = (s: string) => s.normalize("NFC").toLocaleLowerCase().trim();
 

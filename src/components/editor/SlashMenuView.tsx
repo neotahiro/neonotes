@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CheckSquare, Code2, FileSymlink, Heading1, Heading2, Heading3, ImagePlus, List, ListOrdered, Minus, Pilcrow, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
+import { CheckSquare, Code2, FileSymlink, Heading1, Heading2, Heading3, ImagePlus, List, ListOrdered, Minus, Omega, Pilcrow, Quote, Table as TableIcon, type LucideIcon } from "lucide-react";
 import type { SlashState } from "@/lib/editor/slashExtension";
 import { filterSlash, type SlashId } from "@/lib/editor/slashItems";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ const ICONS: Record<SlashId, LucideIcon> = {
   h1: Heading1, h2: Heading2, h3: Heading3, paragraph: Pilcrow,
   bullet: List, numbered: ListOrdered, checklist: CheckSquare,
   quote: Quote, divider: Minus, code: Code2, table: TableIcon,
-  picture: ImagePlus, notelink: FileSymlink,
+  picture: ImagePlus, notelink: FileSymlink, symbol: Omega,
 };
 
 const WIDTH = 288;

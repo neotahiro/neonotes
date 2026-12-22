@@ -4,7 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Indent as IndentIcon, Italic, List, ListChecks, ListOrdered,
-  Minus, Outdent, Plus, Quote, Strikethrough, Underline, type LucideIcon,
+  Minus, Outdent, Plus, Quote, Strikethrough, Subscript, Superscript, Underline, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FONTS, FONT_GROUPS } from "@/lib/editor/fonts";
@@ -93,6 +93,8 @@ export function FormatPanel({ editor, spacing, onSpacingChange }: FormatPanelPro
         italic: e?.isActive("italic") ?? false,
         underline: e?.isActive("underline") ?? false,
         strike: e?.isActive("strike") ?? false,
+        sup: e?.isActive("superscript") ?? false,
+        sub: e?.isActive("subscript") ?? false,
         code: e?.isActive("code") ?? false,
         quote: e?.isActive("blockquote") ?? false,
         bullet: e?.isActive("bulletList") ?? false,
@@ -153,6 +155,8 @@ export function FormatPanel({ editor, spacing, onSpacingChange }: FormatPanelPro
           <Tile icon={Italic} label={`Italic (${mod}+I)`} active={s.italic} onClick={() => chain().toggleItalic().run()} />
           <Tile icon={Underline} label={`Underline (${mod}+U)`} active={s.underline} onClick={() => chain().toggleUnderline().run()} />
           <Tile icon={Strikethrough} label={`Strikethrough (${mod}+Shift+S)`} active={s.strike} onClick={() => chain().toggleStrike().run()} />
+          <Tile icon={Superscript} label={`Superscript (${mod}+.)`} active={s.sup} onClick={() => chain().toggleSuperscript().run()} />
+          <Tile icon={Subscript} label={`Subscript (${mod}+,)`} active={s.sub} onClick={() => chain().toggleSubscript().run()} />
           <Tile icon={Code} label="Code" active={s.code} onClick={() => chain().toggleCode().run()} />
           <Tile icon={Quote} label="Blockquote" active={s.quote} onClick={() => chain().toggleBlockquote().run()} />
         </div>

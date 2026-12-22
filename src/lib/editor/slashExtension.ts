@@ -1,7 +1,7 @@
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
-import type { SlashId } from "./slashItems";
+import { OPEN_SYMBOLS, type SlashId } from "./slashItems";
 
 /** What the "/" menu needs to know while it is open. */
 export interface SlashState {
@@ -38,6 +38,7 @@ export function applySlash(editor: Editor, id: SlashId, range: Range, opts: Pick
     case "code": chain.toggleCodeBlock().run(); break;
     case "table": chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); break;
     case "picture": chain.run(); opts.onPicture(); break;
+    case "symbol": chain.run(); window.dispatchEvent(new Event(OPEN_SYMBOLS)); break;
     case "notelink": chain.insertContent("[[").run(); break; // opens the note menu
   }
 }

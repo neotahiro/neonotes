@@ -4,13 +4,15 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Ellipsis, Highlighter, Indent, Italic,
-  Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Outdent, Quote, Redo2, Strikethrough, Type, Underline, Undo2,
+  Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Omega, Outdent, Quote, Redo2, Strikethrough, Subscript, Superscript, Type, Underline, Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { OPEN_SYMBOLS } from "@/lib/editor/slashItems";
 import { runIndent } from "@/lib/editor/indentExtension";
 import { toHex } from "@/lib/editor/palette";
 import { FontPanel, HighlightPanel, TextColorPanel } from "./FormatPanels";
+import { SymbolPanel } from "./SymbolPanel";
 import { useLastColor } from "@/hooks/useLastColor";
 import { IconButton } from "@/components/ui/IconButton";
 import { useModKey } from "@/hooks/useModKey";
@@ -25,7 +27,7 @@ function parseUrl(raw: string): string | null {
   return `https://${url}`;
 }
 
-type FormatPanel = "font" | "color" | "highlight";
+type FormatPanel = "font" | "color" | "highlight" | "symbols";
 
 const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
@@ -128,6 +130,8 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
       italic: e?.isActive("italic") ?? false,
       underline: e?.isActive("underline") ?? false,
       strike: e?.isActive("strike") ?? false,
+      sup: e?.isActive("superscript") ?? false,
+      sub: e?.isActive("subscript") ?? false,
       bullet: e?.isActive("bulletList") ?? false,
       ordered: e?.isActive("orderedList") ?? false,
       quote: e?.isActive("blockquote") ?? false,
@@ -216,6 +220,17 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
     };
   }, [panelOpen]);
 
+  // The "/symbol" command in the note opens the symbols.
+  useEffect(() => {
+    const open = () => {
+      setLinkOpen(false);
+      extraRef.current?.onClose();
+      setFmt("symbols");
+    };
+    window.addEventListener(OPEN_SYMBOLS, open);
+    return () => window.removeEventListener(OPEN_SYMBOLS, open);
+  }, []);
+
   const toggleFmt = (which: FormatPanel) => {
     setLinkOpen(false);
     extraRef.current?.onClose();
@@ -258,7 +273,12 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
           {extra.panel}
         </div>
       )}
-      {fmt && (
+      {fmt === "symbols" && (
+        <div className="pointer-events-auto max-h-[55vh] w-full overflow-y-auto border-t border-line bg-sidebar px-3 py-3 sm:mb-2 sm:w-[26rem] sm:max-w-full sm:rounded-xl sm:border sm:shadow-lg">
+          <SymbolPanel editor={editor} onClose={() => setFmt(null)} />
+        </div>
+      )}
+      {fmt && fmt !== "symbols" && (
         <div
           onMouseDown={(e) => e.preventDefault()}
           className="pointer-events-auto max-h-[45vh] w-full overflow-y-auto border-t border-line bg-sidebar px-3 py-3 sm:mb-2 sm:w-[26rem] sm:max-w-full sm:rounded-xl sm:border sm:shadow-lg"
@@ -332,6 +352,8 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
           <IconButton size="lg" icon={Italic} label="Italic" shortcut={`${mod}+I`} active={s.italic} onClick={() => chain().toggleItalic().run()} />
           <IconButton size="lg" icon={Underline} label="Underline" shortcut={`${mod}+U`} active={s.underline} onClick={() => chain().toggleUnderline().run()} />
           <IconButton size="lg" icon={Strikethrough} label="Strikethrough" shortcut={`${mod}+Shift+S`} active={s.strike} onClick={() => chain().toggleStrike().run()} />
+          <IconButton size="lg" icon={Superscript} label="Superscript" shortcut={`${mod}+.`} active={s.sup} onClick={() => chain().toggleSuperscript().run()} />
+          <IconButton size="lg" icon={Subscript} label="Subscript" shortcut={`${mod}+,`} active={s.sub} onClick={() => chain().toggleSubscript().run()} />
         </Group>
         <Divider />
         <Group label="Alignment">
@@ -350,6 +372,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
         <Group label="Insert">
           <IconButton size="lg" icon={Link2} label="Link" shortcut={`${mod}+K`} active={s.link || linkOpen} onClick={openLink} />
           <IconButton size="lg" icon={Quote} label="Blockquote" shortcut={`${mod}+Shift+B`} active={s.quote} onClick={() => chain().toggleBlockquote().run()} />
+          <IconButton size="lg" icon={Omega} label="Symbols" active={fmt === "symbols"} onClick={() => toggleFmt("symbols")} />
         </Group>
         <Divider />
         <Group label="Indent and comments">

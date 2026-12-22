@@ -9,11 +9,13 @@ interface FocusPanelProps {
   onTypewriterChange: (on: boolean) => void;
   slash: boolean;
   onSlashChange: (on: boolean) => void;
+  symbolKeys: boolean;
+  onSymbolKeysChange: (on: boolean) => void;
   quiet: boolean;
   onQuietChange: (on: boolean) => void;
 }
 
-export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange, slash, onSlashChange, quiet, onQuietChange }: FocusPanelProps) {
+export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, onTypewriterChange, slash, onSlashChange, symbolKeys, onSymbolKeysChange, quiet, onQuietChange }: FocusPanelProps) {
   return (
     <div className="space-y-3">
       <div>
@@ -57,6 +59,15 @@ export function FocusPanel({ dim, onDimChange, onStart, disabled, typewriter, on
             </span>
           </span>
           <input type="checkbox" checked={slash} onChange={(e) => onSlashChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+          <span>
+            Symbol shortcuts
+            <span className="block text-xs text-muted">
+              Typing (c) gives ©, (r) ®, (tm) ™, +/- ±, != ≠, &lt;= ≤, &gt;= ≥, and 1/2 ½ (also ⅓ ⅔ ¼ ¾) once you type the space. Backspace straight after brings back what you typed.
+            </span>
+          </span>
+          <input type="checkbox" checked={symbolKeys} onChange={(e) => onSymbolKeysChange(e.target.checked)} className="h-4 w-4 shrink-0 accent-accent" />
         </label>
         <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
           <span>

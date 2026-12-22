@@ -1,4 +1,5 @@
 import { readSettings } from "../editor/noteSettings";
+import { scriptText } from "./scripts";
 import { isElement, parseHtml, textOf, type ElementNode, type HtmlNode } from "./htmlTree";
 
 /** "md" keeps the formatting as Markdown. "text" gives the words only, laid out plainly. */
@@ -66,7 +67,9 @@ function inlineOne(n: HtmlNode, c: Ctx): string {
         c.notes.push(n.attrs["data-footnote"] ?? "");
         return md ? `[^${c.notes.length}]` : `[${c.notes.length}]`;
       }
-      return inline(n.children, c);
+      return scriptText(inline(n.children, c), "sup", md);
+    case "sub":
+      return scriptText(inline(n.children, c), "sub", md);
     case "span":
       if (n.attrs["data-note-link"] !== undefined) {
         const label = textOf(n);

@@ -40,6 +40,7 @@ const DIM_KEY = "noenotes-focus-dim";
 const TYPEWRITER_KEY = "noenotes-typewriter";
 const QUIET_KEY = "noenotes-quiet";
 const SLASH_KEY = "noenotes-slash";
+const SYMBOL_KEYS_KEY = "noenotes-symbol-keys";
 
 export function AppShell({ user }: { user: UserInfo }) {
   const realWs = useWorkspace();
@@ -65,6 +66,7 @@ export function AppShell({ user }: { user: UserInfo }) {
   const [typewriter, setTypewriter] = useState(false);
   const [quiet, setQuiet] = useState(false); // off unless switched on
   const [slash, setSlash] = useState(true); // on unless switched off
+  const [symbolKeys, setSymbolKeys] = useState(false); // off unless switched on
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
@@ -87,11 +89,16 @@ export function AppShell({ user }: { user: UserInfo }) {
       setTypewriter(localStorage.getItem(TYPEWRITER_KEY) === "1");
       setQuiet(localStorage.getItem(QUIET_KEY) === "1");
       setSlash(localStorage.getItem(SLASH_KEY) !== "0");
+      setSymbolKeys(localStorage.getItem(SYMBOL_KEYS_KEY) === "1");
     } catch { /* storage unavailable */ }
   }, []);
   const changeTypewriter = useCallback((on: boolean) => {
     setTypewriter(on);
     try { localStorage.setItem(TYPEWRITER_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
+  }, []);
+  const changeSymbolKeys = useCallback((on: boolean) => {
+    setSymbolKeys(on);
+    try { localStorage.setItem(SYMBOL_KEYS_KEY, on ? "1" : "0"); } catch { /* storage unavailable */ }
   }, []);
   const changeSlash = useCallback((on: boolean) => {
     setSlash(on);
@@ -287,6 +294,8 @@ export function AppShell({ user }: { user: UserInfo }) {
                 onTypewriterChange={changeTypewriter}
                 slash={slash}
                 onSlashChange={changeSlash}
+                symbolKeys={symbolKeys}
+                onSymbolKeysChange={changeSymbolKeys}
                 quiet={quiet}
                 onQuietChange={changeQuiet}
                 timer={timer}
@@ -320,6 +329,7 @@ export function AppShell({ user }: { user: UserInfo }) {
             dimOthers={dimOthers}
             typewriter={typewriter}
             slashMenu={slash}
+            symbolShortcuts={symbolKeys}
             onExport={runExport}
             onSaveTemplate={saveTemplate}
             onNewFromTemplate={() => setTemplates({ parentId: null })}
