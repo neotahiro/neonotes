@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { DEFAULT_PALETTE, PALETTES } from "../src/lib/theme/palettes";
 
 // The checks read the real colours from globals.css, so changing a colour there can't quietly break contrast.
-const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+const base = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+const css = base + readFileSync(join(process.cwd(), "src/app/themes.css"), "utf8");
 
 type Rgb = [number, number, number];
 interface Colour { rgb: Rgb; alpha: number }
@@ -65,13 +67,32 @@ function difference(a: Colour, b: Colour): number {
   return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
 }
 
-for (const [name, selector] of [["light", ":root"], ["dark", ".dark"]] as const) {
-  const v = block(selector);
+// Paper is the base; every other theme is laid over it, the same way the browser does.
+const SIDES = PALETTES.flatMap((p) =>
+  p.id === DEFAULT_PALETTE
+    ? [{ name: "light", vars: block(":root") }, { name: "dark", vars: { ...block(":root"), ...block(".dark") } }]
+    : [
+        { name: p.name, vars: { ...block(":root"), ...block(`:root[data-palette="${p.id}"]`) } },
+        { name: `${p.darkName} (dark)`, vars: { ...block(":root"), ...block(".dark"), ...block(`:root.dark[data-palette="${p.id}"]`) } },
+      ],
+);
+
+for (const p of PALETTES) {
+  test(`${p.name}: the picker sample matches the real colours`, () => {
+    const sides = SIDES.filter((s) => (p.id === DEFAULT_PALETTE ? s.name === "light" || s.name === "dark" : s.name === p.name || s.name === `${p.darkName} (dark)`));
+    [p.light, p.dark].forEach((sample, i) => {
+      assert.deepEqual(sample, { page: sides[i].vars.editor, sidebar: sides[i].vars.sidebar, accent: sides[i].vars.accent });
+    });
+  });
+}
+
+for (const { name, vars: v } of SIDES) {
   const c = (key: string) => {
     assert.ok(v[key], `--${key} is missing in the ${name} colours`);
     return parse(v[key]);
   };
   const paper = c("paper");
+  const editor = c("editor");
   const sidebar = c("sidebar");
   const raised = c("raised");
   const hover = c("hover");
@@ -107,6 +128,17 @@ for (const [name, selector] of [["light", ":root"], ["dark", ".dark"]] as const)
   atLeast("Delete text in a menu", c("danger"), raised, 4.5);
   atLeast("text on the Delete button", c("on-danger"), c("danger"), 4.5);
   atLeast("text on a filled accent button", paper, accent, 4.5);
+
+  // The writing page
+  atLeast("text on the writing page", ink, editor, 4.5);
+  atLeast("muted text on the writing page", muted, editor, 4.5);
+  atLeast("link on the writing page", accent, editor, 4.5);
+  atLeast("text on selected text in a note", ink, over(c("sel"), editor), 4.5);
+  atLeast("a link inside selected text in a note", accent, over(c("sel"), editor), 4.5);
+  atLeast("text on a find match in a note", ink, over(c("find"), editor), 4.5);
+  atLeast("text on the current find match in a note", ink, over(c("find-current"), editor), 4.5);
+  atLeast("text on a comment in a note", ink, over(c("comment"), editor), 4.5);
+  atLeast("a text box edge on the writing page", c("line-strong"), editor, 3);
 
   // Edges of controls, and the focus ring
   atLeast("a text box edge on the page", c("line-strong"), paper, 3);

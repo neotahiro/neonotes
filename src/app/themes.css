@@ -1,0 +1,195 @@
+/* Colour themes. The default, Paper, lives in globals.css; each theme here has a light and a dark side.
+   The person picks one in the profile menu (data-palette on <html>); light and dark still work as before.
+   Comment, find and Delete colours are shared with Paper. tests/palette.test.ts checks the contrast of every theme. */
+
+/* Sage */
+:root[data-palette="sage"] {
+  --paper: #f1f2e9;
+  --editor: #fbfaf3;
+  --sidebar: #e4e8dc;
+  --raised: #fffef9;
+  --ink: #252a24;
+  --muted: #53604e;
+  --line: #d5dbcb;
+  --line-strong: #79846f;
+  --hover: #d2dcc6;
+  --accent: #3b6446;
+  --accent-soft: #dde5d6;
+  --sel: rgba(59, 100, 70, 0.12);
+}
+
+/* Evergreen */
+:root.dark[data-palette="sage"] {
+  --paper: #18241c;
+  --editor: #152019;
+  --sidebar: #1e2c22;
+  --raised: #2a3c31;
+  --ink: #ece6d3;
+  --muted: #b3bea8;
+  --line: #2f4033;
+  --line-strong: #738674;
+  --hover: #3a4f42;
+  --accent: #a8c788;
+  --accent-soft: #2a3d2b;
+  --sel: rgba(168, 199, 136, 0.20);
+}
+
+/* Rose */
+:root[data-palette="rose"] {
+  --paper: #f8eeed;
+  --editor: #fdf8f6;
+  --sidebar: #f0e0e0;
+  --raised: #fffbfa;
+  --ink: #2e2327;
+  --muted: #6a545b;
+  --line: #e6d2d4;
+  --line-strong: #93797f;
+  --hover: #f0cfd1;
+  --accent: #84456a;
+  --accent-soft: #eedce3;
+  --sel: rgba(132, 69, 106, 0.14);
+}
+
+/* Orchid */
+:root.dark[data-palette="rose"] {
+  --paper: #231a21;
+  --editor: #1f171d;
+  --sidebar: #2b2028;
+  --raised: #3e2f3a;
+  --ink: #efe3ea;
+  --muted: #c3adbb;
+  --line: #42323d;
+  --line-strong: #8a7282;
+  --hover: #4f3947;
+  --accent: #dba3c6;
+  --accent-soft: #3e2c39;
+  --sel: rgba(190, 70, 140, 0.36);
+}
+
+/* Harbour */
+:root[data-palette="harbour"] {
+  --paper: #f0f3f6;
+  --editor: #fbfcfd;
+  --sidebar: #e2e8ee;
+  --raised: #ffffff;
+  --ink: #222a33;
+  --muted: #4e5d6e;
+  --line: #d2dbe4;
+  --line-strong: #748494;
+  --hover: #ccd5e1;
+  --accent: #3a5d84;
+  --accent-soft: #dbe4ee;
+  --sel: rgba(58, 93, 132, 0.10);
+}
+
+/* Midnight */
+:root.dark[data-palette="harbour"] {
+  --paper: #131b2d;
+  --editor: #0f1626;
+  --sidebar: #192338;
+  --raised: #283758;
+  --ink: #dde3ee;
+  --muted: #a5b1c7;
+  --line: #28344c;
+  --line-strong: #66769a;
+  --hover: #34435f;
+  --accent: #98b8e6;
+  --accent-soft: #23324d;
+  --sel: rgba(152, 184, 230, 0.17);
+}
+
+/* Lavender */
+:root[data-palette="lavender"] {
+  --paper: #f3f1f8;
+  --editor: #fdfcfe;
+  --sidebar: #e8e4f1;
+  --raised: #ffffff;
+  --ink: #29262f;
+  --muted: #5a546a;
+  --line: #dbd6e6;
+  --line-strong: #827b97;
+  --hover: #d9d2e9;
+  --accent: #62508f;
+  --accent-soft: #e4def0;
+  --sel: rgba(98, 80, 143, 0.12);
+}
+
+/* Nocturne */
+:root.dark[data-palette="lavender"] {
+  --paper: #1c1c22;
+  --editor: #18181d;
+  --sidebar: #242330;
+  --raised: #292e40;
+  --ink: #e4e2ec;
+  --muted: #adb1c6;
+  --line: #30303f;
+  --line-strong: #737390;
+  --hover: #3e4159;
+  --accent: #b8a8e4;
+  --accent-soft: #302c45;
+  --sel: rgba(184, 168, 228, 0.20);
+}
+
+/* Café */
+:root[data-palette="cafe"] {
+  --paper: #f4eadb;
+  --editor: #fbf6ec;
+  --sidebar: #eadcc7;
+  --raised: #fffaf0;
+  --ink: #33261d;
+  --muted: #654e3c;
+  --line: #ddcbb2;
+  --line-strong: #8b745b;
+  --hover: #e2ccaf;
+  --accent: #81491b;
+  --accent-soft: #ecdcc4;
+  --sel: rgba(129, 73, 27, 0.14);
+}
+
+/* Espresso */
+:root.dark[data-palette="cafe"] {
+  --paper: #231a14;
+  --editor: #1e1611;
+  --sidebar: #2c2119;
+  --raised: #3d3127;
+  --ink: #f0e3d0;
+  --muted: #c6b097;
+  --line: #423327;
+  --line-strong: #8c7660;
+  --hover: #573f34;
+  --accent: #dfa86e;
+  --accent-soft: #423021;
+  --sel: rgba(223, 168, 110, 0.20);
+}
+
+/* Graphite */
+:root[data-palette="graphite"] {
+  --paper: #f3f3f3;
+  --editor: #fcfcfc;
+  --sidebar: #e9e9e9;
+  --raised: #ffffff;
+  --ink: #262626;
+  --muted: #555555;
+  --line: #dcdcdc;
+  --line-strong: #7d7d7d;
+  --hover: #d7d7d7;
+  --accent: #454545;
+  --accent-soft: #e3e3e3;
+  --sel: rgba(69, 69, 69, 0.26);
+}
+
+/* Graphite */
+:root.dark[data-palette="graphite"] {
+  --paper: #1d1d1d;
+  --editor: #181818;
+  --sidebar: #242424;
+  --raised: #323232;
+  --ink: #e4e4e4;
+  --muted: #b2b2b2;
+  --line: #343434;
+  --line-strong: #787878;
+  --hover: #404040;
+  --accent: #c6c6c6;
+  --accent-soft: #343434;
+  --sel: rgba(198, 198, 198, 0.30);
+}

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { fontClassNames } from "./fonts";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
+import "./themes.css";
+import { paletteScript } from "@/lib/theme/palettes";
 
 
 export const metadata: Metadata = {
@@ -19,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={fontClassNames}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript + paletteScript }} />
       </head>
       <body>
         {children}

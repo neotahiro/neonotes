@@ -7,6 +7,7 @@ const config: Config = {
     extend: {
       colors: {
         paper: "var(--paper)",
+        editor: "var(--editor)",
         sidebar: "var(--sidebar)",
         ink: "var(--ink)",
         muted: "var(--muted)",

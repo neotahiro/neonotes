@@ -5,6 +5,7 @@ import { signOutAction } from "@/app/actions";
 import { clearOfflinePages } from "@/lib/offline";
 import { isLiveSync, setLiveSync } from "@/lib/sync/live";
 import type { UserInfo, WorkspaceNode } from "@/lib/types";
+import { ThemePicker } from "./ThemePicker";
 import { BackupItem } from "./BackupItem";
 import { RestoreItem } from "./RestoreItem";
 import { cn } from "@/lib/utils";
@@ -64,7 +65,7 @@ export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: 
   return (
     <div ref={box} className="relative border-t border-line p-2">
       {open && (
-        <div className="absolute bottom-full left-2 right-2 mb-1 rounded-lg border border-line bg-paper p-1 shadow-lg">
+        <div className="absolute bottom-full left-2 right-2 mb-1 max-h-[75dvh] overflow-y-auto rounded-lg border border-line bg-paper p-1 shadow-lg">
           <p
             role="status"
             className={cn(
@@ -74,6 +75,7 @@ export function ProfileMenu({ user, nodes, onImport }: { user: UserInfo; nodes: 
           >
             {driveText[drive]}
           </p>
+          <ThemePicker />
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-hover">
             <span>
               <span className="block">Live sync</span>

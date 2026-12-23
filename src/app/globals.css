@@ -6,6 +6,7 @@
    The checks in tests/palette.test.ts read these values, so a change that breaks contrast fails the tests. */
 :root {
   --paper: #faf6ef;
+  --editor: #faf6ef;       /* the writing page; other themes make it calmer than what surrounds it */
   --sidebar: #f1ebe0;
   --raised: #fffdf9;        /* the current note's row, and anything lifted off the page */
   --ink: #2b2622;
@@ -26,6 +27,7 @@
 }
 .dark {
   --paper: #1c1916;
+  --editor: #1c1916;
   --sidebar: #24201c;
   --raised: #34302a;
   --ink: #ebe4d9;

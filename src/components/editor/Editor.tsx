@@ -472,7 +472,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
   }, [total, onWordCount]);
 
   return (
-    <main className={cn("flex min-h-0 flex-1 flex-col", focusMode && dimOthers && "focus-dim")}>
+    <main className={cn("flex min-h-0 flex-1 flex-col bg-editor", focusMode && dimOthers && "focus-dim")}>
       {findOpen && editor && !focusMode && <FindBar editor={editor} focusSignal={findSignal} onClose={() => onFindClose?.()} />}
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} className="h-full overflow-y-auto" style={{
