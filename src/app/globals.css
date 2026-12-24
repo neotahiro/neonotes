@@ -61,6 +61,9 @@ body { @apply bg-paper font-sans text-ink antialiased; }
   color: var(--ink);
   outline: none;
 }
+/* No focus halo on the page or its title: the blinking cursor already shows where you are, and on themes with
+   a different page colour the halo showed up as a border around the writing. */
+.editor-prose:focus-visible, [data-note-title]:focus-visible { outline: none; box-shadow: none; }
 .editor-prose > * + * { margin-top: var(--ps, 1.1em); }
 .editor-prose h1 { font-size: 1.9em; line-height: 1.25; font-weight: 600; margin-top: 1.8em; letter-spacing: -0.01em; }
 .editor-prose h2 { font-size: 1.5em; line-height: 1.3; font-weight: 600; margin-top: 1.6em; }

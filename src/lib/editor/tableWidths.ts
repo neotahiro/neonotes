@@ -43,8 +43,10 @@ export function moveBoundary(shares: number[], left: number, delta: number, min:
   const a = shares[left];
   const b = shares[left + 1];
   if (a === undefined || b === undefined) return shares;
-  // A column already narrower than the minimum is not forced wider; it just can't get any narrower.
-  const d = Math.min(Math.max(delta, Math.min(0, min - a)), Math.max(0, b - min));
+  // A column already narrower than the minimum isn't forced wider; it just can't get any narrower.
+  const minDelta = Math.min(0, min - a); // furthest left the line can go (0 or negative)
+  const maxDelta = Math.max(0, b - min); // furthest right it can go (0 or positive)
+  const d = Math.max(minDelta, Math.min(delta, maxDelta));
   const next = [...shares];
   next[left] = a + d;
   next[left + 1] = b - d;
