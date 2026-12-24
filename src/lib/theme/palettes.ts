@@ -7,12 +7,12 @@ export interface Palette { id: string; name: string; darkName: string; light: Sa
 
 export const PALETTES: Palette[] = [
   { id: "paper", name: "Paper", darkName: "Paper", light: { page: "#faf6ef", sidebar: "#f1ebe0", accent: "#2a6a65" }, dark: { page: "#1c1916", sidebar: "#24201c", accent: "#7cc0b7" } },
-  { id: "sage", name: "Sage", darkName: "Evergreen", light: { page: "#fbfaf3", sidebar: "#e4e8dc", accent: "#3b6446" }, dark: { page: "#152019", sidebar: "#1e2c22", accent: "#a8c788" } },
-  { id: "rose", name: "Rose", darkName: "Orchid", light: { page: "#fdf8f6", sidebar: "#f0e0e0", accent: "#84456a" }, dark: { page: "#1f171d", sidebar: "#2b2028", accent: "#dba3c6" } },
-  { id: "harbour", name: "Harbour", darkName: "Midnight", light: { page: "#fbfcfd", sidebar: "#e2e8ee", accent: "#3a5d84" }, dark: { page: "#0f1626", sidebar: "#192338", accent: "#98b8e6" } },
-  { id: "lavender", name: "Lavender", darkName: "Nocturne", light: { page: "#fdfcfe", sidebar: "#e8e4f1", accent: "#62508f" }, dark: { page: "#18181d", sidebar: "#242330", accent: "#b8a8e4" } },
-  { id: "cafe", name: "Café", darkName: "Espresso", light: { page: "#fbf6ec", sidebar: "#eadcc7", accent: "#81491b" }, dark: { page: "#1e1611", sidebar: "#2c2119", accent: "#dfa86e" } },
-  { id: "graphite", name: "Graphite", darkName: "Graphite", light: { page: "#fcfcfc", sidebar: "#e9e9e9", accent: "#454545" }, dark: { page: "#181818", sidebar: "#242424", accent: "#c6c6c6" } },
+  { id: "sage", name: "Sage", darkName: "Evergreen", light: { page: "#f1f2e9", sidebar: "#e4e8dc", accent: "#3b6446" }, dark: { page: "#18241c", sidebar: "#1e2c22", accent: "#a8c788" } },
+  { id: "rose", name: "Rose", darkName: "Orchid", light: { page: "#f8eeed", sidebar: "#f0e0e0", accent: "#84456a" }, dark: { page: "#231a21", sidebar: "#2b2028", accent: "#dba3c6" } },
+  { id: "harbour", name: "Harbour", darkName: "Midnight", light: { page: "#f0f3f6", sidebar: "#e2e8ee", accent: "#3a5d84" }, dark: { page: "#131b2d", sidebar: "#192338", accent: "#98b8e6" } },
+  { id: "lavender", name: "Lavender", darkName: "Nocturne", light: { page: "#f3f1f8", sidebar: "#e8e4f1", accent: "#62508f" }, dark: { page: "#1c1c22", sidebar: "#242330", accent: "#b8a8e4" } },
+  { id: "cafe", name: "Café", darkName: "Espresso", light: { page: "#f4eadb", sidebar: "#eadcc7", accent: "#81491b" }, dark: { page: "#231a14", sidebar: "#2c2119", accent: "#dfa86e" } },
+  { id: "graphite", name: "Graphite", darkName: "Graphite", light: { page: "#f3f3f3", sidebar: "#e9e9e9", accent: "#454545" }, dark: { page: "#1d1d1d", sidebar: "#242424", accent: "#c6c6c6" } },
 ];
 
 export const DEFAULT_PALETTE = "paper";

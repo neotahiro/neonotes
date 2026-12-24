@@ -6,7 +6,7 @@
    The checks in tests/palette.test.ts read these values, so a change that breaks contrast fails the tests. */
 :root {
   --paper: #faf6ef;
-  --editor: #faf6ef;       /* the writing page; other themes make it calmer than what surrounds it */
+  --editor: #faf6ef;       /* the writing page; every theme currently matches it to --paper */
   --sidebar: #f1ebe0;
   --raised: #fffdf9;        /* the current note's row, and anything lifted off the page */
   --ink: #2b2622;
@@ -62,7 +62,7 @@ body { @apply bg-paper font-sans text-ink antialiased; }
   outline: none;
 }
 /* No focus halo on the page or its title: the blinking cursor already shows where you are, and on themes with
-   a different page colour the halo showed up as a border around the writing. */
+   a different page colour, the halo showed up as a border around the writing. */
 .editor-prose:focus-visible, [data-note-title]:focus-visible { outline: none; box-shadow: none; }
 .editor-prose > * + * { margin-top: var(--ps, 1.1em); }
 .editor-prose h1 { font-size: 1.9em; line-height: 1.25; font-weight: 600; margin-top: 1.8em; letter-spacing: -0.01em; }

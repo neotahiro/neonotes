@@ -5,7 +5,7 @@
 /* Sage */
 :root[data-palette="sage"] {
   --paper: #f1f2e9;
-  --editor: #fbfaf3;
+  --editor: #f1f2e9;
   --sidebar: #e4e8dc;
   --raised: #fffef9;
   --ink: #252a24;
@@ -21,7 +21,7 @@
 /* Evergreen */
 :root.dark[data-palette="sage"] {
   --paper: #18241c;
-  --editor: #152019;
+  --editor: #18241c;
   --sidebar: #1e2c22;
   --raised: #2a3c31;
   --ink: #ece6d3;
@@ -37,7 +37,7 @@
 /* Rose */
 :root[data-palette="rose"] {
   --paper: #f8eeed;
-  --editor: #fdf8f6;
+  --editor: #f8eeed;
   --sidebar: #f0e0e0;
   --raised: #fffbfa;
   --ink: #2e2327;
@@ -53,7 +53,7 @@
 /* Orchid */
 :root.dark[data-palette="rose"] {
   --paper: #231a21;
-  --editor: #1f171d;
+  --editor: #231a21;
   --sidebar: #2b2028;
   --raised: #3e2f3a;
   --ink: #efe3ea;
@@ -69,7 +69,7 @@
 /* Harbour */
 :root[data-palette="harbour"] {
   --paper: #f0f3f6;
-  --editor: #fbfcfd;
+  --editor: #f0f3f6;
   --sidebar: #e2e8ee;
   --raised: #ffffff;
   --ink: #222a33;
@@ -85,7 +85,7 @@
 /* Midnight */
 :root.dark[data-palette="harbour"] {
   --paper: #131b2d;
-  --editor: #0f1626;
+  --editor: #131b2d;
   --sidebar: #192338;
   --raised: #283758;
   --ink: #dde3ee;
@@ -101,7 +101,7 @@
 /* Lavender */
 :root[data-palette="lavender"] {
   --paper: #f3f1f8;
-  --editor: #fdfcfe;
+  --editor: #f3f1f8;
   --sidebar: #e8e4f1;
   --raised: #ffffff;
   --ink: #29262f;
@@ -117,7 +117,7 @@
 /* Nocturne */
 :root.dark[data-palette="lavender"] {
   --paper: #1c1c22;
-  --editor: #18181d;
+  --editor: #1c1c22;
   --sidebar: #242330;
   --raised: #292e40;
   --ink: #e4e2ec;
@@ -133,7 +133,7 @@
 /* Café */
 :root[data-palette="cafe"] {
   --paper: #f4eadb;
-  --editor: #fbf6ec;
+  --editor: #f4eadb;
   --sidebar: #eadcc7;
   --raised: #fffaf0;
   --ink: #33261d;
@@ -149,7 +149,7 @@
 /* Espresso */
 :root.dark[data-palette="cafe"] {
   --paper: #231a14;
-  --editor: #1e1611;
+  --editor: #231a14;
   --sidebar: #2c2119;
   --raised: #3d3127;
   --ink: #f0e3d0;
@@ -165,7 +165,7 @@
 /* Graphite */
 :root[data-palette="graphite"] {
   --paper: #f3f3f3;
-  --editor: #fcfcfc;
+  --editor: #f3f3f3;
   --sidebar: #e9e9e9;
   --raised: #ffffff;
   --ink: #262626;
@@ -181,7 +181,7 @@
 /* Graphite */
 :root.dark[data-palette="graphite"] {
   --paper: #1d1d1d;
-  --editor: #181818;
+  --editor: #1d1d1d;
   --sidebar: #242424;
   --raised: #323232;
   --ink: #e4e4e4;
