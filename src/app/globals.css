@@ -239,3 +239,16 @@ html[data-typing] .quiet-bar:hover, html[data-typing] .quiet-bar:focus-within { 
 .editor-prose [data-indent-style="first"] { text-indent: 2em; }
 #print-root [data-indent-style="hanging"] { padding-left: 2em; text-indent: -2em; }
 #print-root [data-indent-style="first"] { text-indent: 2em; }
+
+/* Column resizing (see tableResizeExtension): a strip over the line between two columns. */
+.editor-prose .col-grip { position: absolute; top: -1px; bottom: -1px; right: -6px; width: 11px; margin: 0 !important; z-index: 2; cursor: col-resize; touch-action: none; user-select: none; }
+.editor-prose .col-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
+.editor-prose .col-grip:hover::after, .editor-prose .col-grip.is-dragging::after { opacity: 1; }
+html.col-resizing, html.col-resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (pointer: coarse) {
+  .editor-prose .col-grip { right: -12px; width: 23px; pointer-events: none; }
+  .editor-prose .col-grip::after { left: 10px; width: 3px; }
+  .editor-prose table.has-cursor .col-grip { pointer-events: auto; }
+  .editor-prose table.has-cursor .col-grip::after { opacity: 0.45; }
+  .editor-prose table.has-cursor .col-grip.is-dragging::after { opacity: 1; }
+}

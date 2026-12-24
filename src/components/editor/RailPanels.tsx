@@ -6,6 +6,7 @@ import { Asterisk, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Co
 import { cn } from "@/lib/utils";
 import { EXPORT_FORMATS, type ExportFormat } from "@/lib/export/exportNote";
 import type { NoteRef } from "@/lib/editor/noteLinks";
+import { evenColumns, hasColumnWidths } from "@/lib/editor/tableResizeExtension";
 import { collectFootnotes } from "@/lib/editor/annotations";
 import { foldAll, foldInfo, sameFoldInfo, toggleFold } from "@/lib/editor/foldExtension";
 import { FootnotePanel } from "./FootnotePanel";
@@ -59,6 +60,7 @@ export function TablePanel({ editor }: { editor: Editor }) {
   const [rows, setRows] = useState(3);
   const [cols, setCols] = useState(3);
   const inTable = useEditorState({ editor, selector: ({ editor: e }) => e?.isActive("table") ?? false });
+  const sized = useEditorState({ editor, selector: ({ editor: e }) => (e ? hasColumnWidths(e) : false) });
   const chain = () => editor.chain().focus();
   const num = (v: string, max: number) => Math.min(max, Math.max(1, Math.round(Number(v)) || 1));
 
@@ -94,6 +96,8 @@ export function TablePanel({ editor }: { editor: Editor }) {
           <button type="button" disabled={!inTable} className={small} onClick={() => chain().toggleHeaderRow().run()}>Header row</button>
           <button type="button" disabled={!inTable} className={small} onClick={() => chain().mergeOrSplit().run()}>Merge or split cells</button>
         </div>
+        <button type="button" disabled={!sized} className={cn(small, "w-full")} onClick={() => evenColumns(editor)}>Even columns</button>
+        <p className="text-xs text-muted">Drag the line between two columns to resize them. On a phone, tap in the table first.</p>
         <button type="button" disabled={!inTable} className={cn(small, "w-full text-danger")} onClick={() => chain().deleteTable().run()}>Delete table</button>
       </div>
     </div>

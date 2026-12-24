@@ -12,7 +12,7 @@ import FontFamily from "@tiptap/extension-font-family";
 import Color from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
-import Table from "@tiptap/extension-table";
+import { ResizableTable } from "@/lib/editor/tableResizeExtension";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
@@ -214,7 +214,7 @@ export function Editor({ focusSignal, title, content, onTitleChange, onContentCh
       Placeholder.configure({ placeholder: "Start writing…" }),
       CharacterCount,
       ActiveBlock,
-      Table.configure({ resizable: false }),
+      ResizableTable.configure({ resizable: false }), // our own resizing, for mouse and touch
       TableRow,
       TableHeader,
       TableCell,

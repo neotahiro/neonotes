@@ -1,5 +1,6 @@
 import { createZip } from "../backup/zip";
 import { cleanIndent } from "../editor/indent";
+import { columnShares } from "../editor/tableWidths";
 import { readSettings } from "../editor/noteSettings";
 import { isElement, parseHtml, textOf, type ElementNode, type HtmlNode } from "./htmlTree";
 
@@ -382,13 +383,19 @@ function table(n: ElementNode, c: Ctx): string {
   if (!rows.length) return "";
   const cellsOf = (r: ElementNode) => r.children.filter((x): x is ElementNode => isElement(x) && (x.tag === "td" || x.tag === "th"));
   const width = Math.max(1, ...rows.map((r) => cellsOf(r).reduce((s, cell) => s + Math.max(1, Number(cell.attrs.colspan) || 1), 0)));
-  const colW = Math.floor(TEXT_W / width);
+  const shares = columnShares(rows.map((r) => cellsOf(r).map((cell) => ({
+    colspan: Number(cell.attrs.colspan) || 1,
+    rowspan: Number(cell.attrs.rowspan) || 1,
+    widths: (cell.attrs.colwidth ?? "").split(",").map(Number),
+  }))));
+  const colW = Array.from({ length: width }, (_, i) => Math.floor(TEXT_W * (shares?.[i] !== undefined ? shares[i] / 100 : 1 / width)));
+  const spanW = (from: number, span: number) => colW.slice(from, from + span).reduce((a, b) => a + b, 0);
   const carried: number[] = Array(width).fill(0); // rows still to continue a merged cell, per column
   const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>`;
   let xml =
-    `<w:tbl><w:tblPr><w:tblW w:w="${colW * width}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map(border).join("")}</w:tblBorders>` +
+    `<w:tbl><w:tblPr><w:tblW w:w="${spanW(0, width)}" w:type="dxa"/><w:tblBorders>${["top", "left", "bottom", "right", "insideH", "insideV"].map(border).join("")}</w:tblBorders>` +
     `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
-    `<w:tblGrid>${Array(width).fill(`<w:gridCol w:w="${colW}"/>`).join("")}</w:tblGrid>`;
+    `<w:tblGrid>${colW.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>`;
   for (const r of rows) {
     xml += "<w:tr>";
     const cells = cellsOf(r);
@@ -397,7 +404,7 @@ function table(n: ElementNode, c: Ctx): string {
     while (col < width) {
       if (carried[col] > 0) {
         carried[col]--;
-        xml += `<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`;
+        xml += `<w:tc><w:tcPr><w:tcW w:w="${colW[col]}" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>`;
         col++;
         continue;
       }
@@ -407,7 +414,7 @@ function table(n: ElementNode, c: Ctx): string {
       const rowspan = Math.max(1, Number(cell.attrs.rowspan) || 1);
       if (rowspan > 1) for (let j = col; j < col + span; j++) carried[j] = rowspan - 1;
       const head = cell.tag === "th";
-      let props = `<w:tcW w:w="${colW * span}" w:type="dxa"/>`;
+      let props = `<w:tcW w:w="${spanW(col, span)}" w:type="dxa"/>`;
       if (span > 1) props += `<w:gridSpan w:val="${span}"/>`;
       if (rowspan > 1) props += '<w:vMerge w:val="restart"/>';
       if (head) props += '<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>';

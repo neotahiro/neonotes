@@ -7,6 +7,7 @@ import {
   Link2, List, ListChecks, ListOrdered, MessageSquarePlus, Omega, Outdent, Quote, Redo2, Strikethrough, Subscript, Superscript, Type, Underline, Undo2,
   type LucideIcon,
 } from "lucide-react";
+import { evenColumns, hasColumnWidths } from "@/lib/editor/tableResizeExtension";
 import { cn } from "@/lib/utils";
 import { OPEN_SYMBOLS } from "@/lib/editor/slashItems";
 import { runIndent } from "@/lib/editor/indentExtension";
@@ -138,6 +139,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
       link: e?.isActive("link") ?? false,
       task: e?.isActive("taskList") ?? false,
       inTable: e?.isActive("table") ?? false,
+      sizedTable: hasColumnWidths(e),
       align: (["center", "right", "justify"] as const).find((a) => e?.isActive({ textAlign: a })) ?? "left",
       color: toHex(e?.getAttributes("textStyle").color as string | undefined),
       highlight: toHex(e?.getAttributes("highlight").color as string | undefined),
@@ -261,6 +263,7 @@ export function Toolbar({ editor, extra, spacing, onSpacingChange, onMore, onCov
           <button type="button" className={tableButton} onClick={() => chain().addRowAfter().run()}>Row below</button>
           <button type="button" className={tableButton} onClick={() => chain().addColumnBefore().run()}>Column left</button>
           <button type="button" className={tableButton} onClick={() => chain().addColumnAfter().run()}>Column right</button>
+          {s.sizedTable && <button type="button" className={tableButton} onClick={() => evenColumns(editor)}>Even columns</button>}
           <Divider />
           <button type="button" className={tableButton} onClick={() => chain().toggleHeaderRow().run()}>Header row</button>
           <button type="button" className={tableButton} onClick={() => chain().deleteRow().run()}>Delete row</button>
