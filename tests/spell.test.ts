@@ -5,7 +5,11 @@ import { createChecker } from "../src/lib/spell/checker.ts";
 import { checkableTokens } from "../src/lib/spell/tokens.ts";
 import { findMisspellings, type SpellNodeLike } from "../src/lib/spell/doc.ts";
 
-const checker = createChecker(readFileSync(new URL("../public/dict/en-us-1.txt", import.meta.url), "utf8"));
+const list = (name: string) => readFileSync(new URL(`../public/dict/${name}`, import.meta.url), "utf8");
+const rank = list("en-rank-2.txt");
+const us = list("en-us-2.txt");
+const gb = list("en-gb-2.txt");
+const checker = createChecker(us, rank);
 const words = (t: string) => checkableTokens(t).map((x) => x.word);
 
 test("tokens skip addresses, tags, acronyms, mixed case, single letters", () => {
@@ -72,4 +76,28 @@ test("doc scanning", () => {
   assert.deepEqual([found[0].from, found[0].to], [3, 10]);
   const skipCaret = findMisspellings(doc, checker, 13);
   assert.ok(!skipCaret.some((f) => f.word === "teh"));
+});
+
+const REPORTED = "they'll there'd transformative metaverse homesites anonymized geohazard hotline fillable vermicomposting ipil-ipil biochar intercropping hotspots airshed pre-monsoon overfished biofuel agro-forestry landgrab precarity datalogging timeframe homeplaces unmanaged fuelwood transdisciplinary pre-test ammonification decomposers Nitrosomonas Pseudomonas Nitrobacter snowtrout factsheet rollout callout".split(" ");
+
+test("the words that were wrongly flagged are accepted, in US and British", () => {
+  for (const c of [checker, createChecker(gb, rank)]) assert.deepEqual(REPORTED.filter((w) => !c.isCorrect(w)), []);
+});
+
+test("US, British and both", () => {
+  const british = createChecker(gb, rank);
+  const both = createChecker(`${us}\n${gb}`, rank);
+  for (const [a, b] of [["color", "colour"], ["organize", "organise"], ["center", "centre"], ["behavior", "behaviour"], ["program", "programme"], ["analyze", "analyse"]]) {
+    assert.ok(checker.isCorrect(a), a);
+    assert.ok(british.isCorrect(b), b);
+    assert.ok(both.isCorrect(a) && both.isCorrect(b), b);
+  }
+  for (const w of ["colour", "organise", "centre"]) assert.ok(!checker.isCorrect(w), w);
+  for (const w of ["color", "organize", "center"]) assert.ok(!british.isCorrect(w), w);
+});
+
+test("the likeliest suggestion comes first", () => {
+  const wanted: Record<string, string> = { recieve: "receive", definately: "definitely", definatly: "definitely", seperate: "separate", enviroment: "environment", goverment: "government", occured: "occurred", teh: "the", becuase: "because", untill: "until", writting: "writing", beleive: "believe", acheive: "achieve", transboundry: "transboundary", wich: "which", sustanability: "sustainability" };
+  const misses = Object.entries(wanted).map(([w, right]) => [w, right, checker.suggest(w)[0]]).filter(([, right, got]) => right !== got);
+  assert.deepEqual(misses, []);
 });

@@ -1,7 +1,8 @@
 /**
  * The spell checker: a word list, a personal dictionary and suggestions. No editor or browser code, so it can be
  * tested on its own. The word list is plain text, one word per line, with a leading "!" on words that are valid
- * but should never be suggested.
+ * but should never be suggested. An optional second list holds common words, most common first, used to put
+ * the likeliest suggestion at the top.
  */
 
 export interface Checker {
@@ -38,7 +39,41 @@ function edits1(word: string): Set<string> {
   return out;
 }
 
-export function createChecker(wordList: string): Checker {
+/** Word beginnings that may be joined with a hyphen: pre-monsoon, agro-forestry. */
+const PREFIXES = new Set("pre post non anti agro bio geo eco socio micro macro multi inter intra trans semi sub co re de over under cross mid off agri hydro photo neo pseudo meta ex".split(" "));
+const VOWELS = "aeiouy";
+
+/** How far apart two words are, counting the usual slips (a vowel, a doubled letter, two letters swapped) as small. */
+function distance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  // A doubled letter, an apostrophe, a vowel or an h is the usual thing to leave out or add.
+  const gap = (w: string, i: number) => {
+    const c = w[i - 1];
+    if (c === "'") return 0.4;
+    if (c === w[i - 2] || c === w[i]) return 0.5;
+    if (c === "h") return 0.5;
+    return VOWELS.includes(c) ? 0.7 : 1;
+  };
+  for (let i = 1; i <= a.length; i++) d[i][0] = d[i - 1][0] + 1;
+  for (let j = 1; j <= b.length; j++) d[0][j] = d[0][j - 1] + 1;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const x = a[i - 1];
+      const y = b[j - 1];
+      const swap = x === y ? 0 : VOWELS.includes(x) && VOWELS.includes(y) ? 0.6 : 1;
+      let best = Math.min(d[i - 1][j - 1] + swap, d[i - 1][j] + gap(a, i), d[i][j - 1] + gap(b, j));
+      if (i > 1 && j > 1 && x === b[j - 2] && a[i - 2] === y) best = Math.min(best, d[i - 2][j - 2] + 0.6);
+      d[i][j] = best;
+    }
+  }
+  return d[a.length][b.length];
+}
+
+export function createChecker(wordList: string, commonList = ""): Checker {
+  const rank = new Map<string, number>();
+  for (const w of commonList.split("\n")) if (w) rank.set(w, rank.size);
+  /** 1 for the most common words, about 5 for uncommon ones, 7 for words not in the common list. */
+  const rarity = (w: string) => { const r = rank.get(w); return r === undefined ? 7 : Math.log10(r + 10); };
   const exact = new Set<string>();
   /** lower-case form -> how it is normally written (Paris, not paris) */
   const spelled = new Map<string, string>();
@@ -73,7 +108,7 @@ export function createChecker(wordList: string): Checker {
     if (known(w)) return true;
     if (w.includes("-")) {
       const parts = w.split("-").filter(Boolean);
-      return parts.length > 1 && parts.every((p) => p.length < 2 || isCorrect(p));
+      return parts.length > 1 && parts.every((p, i) => p.length < 2 || (i < parts.length - 1 && PREFIXES.has(p.toLowerCase())) || isCorrect(p));
     }
     // Alice's, dogs' : the word without its possessive ending.
     if (/'s$/i.test(w) && w.length > 3) return isCorrect(w.slice(0, -2));
@@ -82,24 +117,21 @@ export function createChecker(wordList: string): Checker {
 
   const candidates = (low: string, max: number): string[] => {
     const scored = new Map<string, number>();
-    const consider = (c: string, distance: 1 | 2) => {
+    let commonNearby = false;
+    const consider = (c: string, edits: 1 | 2) => {
       if (scored.has(c) || noSuggest.has(c)) return;
-      if (!spelled.has(c) && !personal.has(c)) return;
-      let score = distance === 1 ? 0 : 10;
-      if (c[0] !== low[0]) score += 0.6;
-      if (c.length === low.length) score -= 0.2;
-      // two neighbouring letters swapped (teh -> the) is the commonest slip
-      if (c.length === low.length && distance === 1) {
-        for (let i = 0; i < c.length - 1; i++) {
-          if (c[i] === low[i + 1] && c[i + 1] === low[i] && c.slice(0, i) === low.slice(0, i) && c.slice(i + 2) === low.slice(i + 2)) score -= 0.5;
-        }
-      }
-      score += Math.abs(c.length - low.length) * 0.1;
+      const written = spelled.get(c);
+      if (written === undefined && !personal.has(c)) return;
+      let score = distance(low, c) * 2.2 + (personal.has(c) ? 1 : rarity(c));
+      if (c[0] !== low[0]) score += 1.5; // the first letter is rarely the wrong one
+      if (written !== undefined && written !== c) score += 1; // a name, not an everyday word
       scored.set(c, score);
+      if (edits === 1 && (rank.get(c) ?? Infinity) < 2000) commonNearby = true;
     };
     const first = edits1(low);
     for (const c of first) consider(c, 1);
-    if (scored.size < max && low.length <= MAX_EDIT2_LENGTH) {
+    // Two slips are searched too, unless one slip already leads to a very common word.
+    if (!commonNearby && low.length <= MAX_EDIT2_LENGTH && (low.length > 3 || scored.size < max)) {
       for (const e of first) for (const c of edits1(e)) if (c !== low) consider(c, 2);
     }
     return [...scored.entries()].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).slice(0, max).map(([c]) => c);
@@ -112,7 +144,9 @@ export function createChecker(wordList: string): Checker {
       const low = lower(w);
       if (!low || low.length > 40) return [];
       const shout = w.length > 1 && w === w.toUpperCase();
-      return candidates(low, max).map((c) => {
+      const found = candidates(low, max);
+      if (low === "alot") found.unshift("a lot"); // two words run together
+      return found.slice(0, max).map((c) => {
         const written = spelled.get(c) ?? c;
         if (shout) return written.toUpperCase();
         // Keep a capital at the start if the word had one; a name (Paris) keeps its own.

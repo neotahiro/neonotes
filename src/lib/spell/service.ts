@@ -8,12 +8,17 @@ import { getPrefs, startPrefsSync, subscribe as subscribePrefs, updatePrefs } fr
  * listening when something changes.
  */
 export const SPELL_KEY = "noenotes-spell";
-export const DICT_URL = "/dict/en-us-1.txt";
+export const VARIANT_KEY = "noenotes-spell-variant"; // per device
+export type SpellVariant = "us" | "gb" | "both";
+const US_URL = "/dict/en-us-2.txt";
+const GB_URL = "/dict/en-gb-2.txt";
+const RANK_URL = "/dict/en-rank-2.txt";
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let checker: Checker | null = null;
 let loading: Promise<void> | null = null;
+let loaded: SpellVariant | null = null; // the spelling the current checker was built for
 let personal: string[] | null = null;
 
 const notify = () => listeners.forEach((l) => l());
@@ -78,18 +83,40 @@ export function getChecker(): Checker | null {
   return checker;
 }
 
-/** Downloads the word list the first time it is needed. Safe to call again and again. */
+export function getVariant(): SpellVariant {
+  try {
+    const v = localStorage.getItem(VARIANT_KEY);
+    return v === "gb" || v === "both" ? v : "us";
+  } catch { return "us"; }
+}
+
+export function setVariant(variant: SpellVariant): void {
+  try { localStorage.setItem(VARIANT_KEY, variant); } catch { return; }
+  loading = null;
+  notify();
+  void loadChecker();
+}
+
+const fetchText = (url: string) => fetch(url).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))));
+
+/** Downloads the word lists the first time they are needed. Safe to call again and again. */
 export function loadChecker(): Promise<void> {
   watchWords();
-  if (checker) return Promise.resolve();
-  loading ??= fetch(DICT_URL)
-    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-    .then((text) => {
-      const c = createChecker(text);
+  const variant = getVariant();
+  if (checker && loaded === variant) return Promise.resolve();
+  if (loading) return loading;
+  const lists = variant === "both" ? [US_URL, GB_URL] : [variant === "gb" ? GB_URL : US_URL];
+  const request: Promise<void> = Promise.all([RANK_URL, ...lists].map(fetchText))
+    .then(([rank, ...words]) => {
+      if (loading !== request) return; // the spelling was switched again meanwhile
+      const c = createChecker(words.join("\n"), rank);
       c.setPersonal(getPersonal());
       checker = c;
+      loaded = variant;
+      loading = null;
       notify();
     })
-    .catch(() => { loading = null; }); // offline and not cached yet: try again next time
-  return loading;
+    .catch(() => { if (loading === request) loading = null; }); // offline and not cached yet: try again next time
+  loading = request;
+  return request;
 }

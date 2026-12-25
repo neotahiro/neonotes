@@ -11,7 +11,7 @@ import { collectFootnotes } from "@/lib/editor/annotations";
 import { foldAll, foldInfo, sameFoldInfo, toggleFold } from "@/lib/editor/foldExtension";
 import { FootnotePanel } from "./FootnotePanel";
 import { NoteLinkPicker } from "./NoteLinkPicker";
-import { parseWords } from "@/lib/spell/service";
+import { getVariant, parseWords, setVariant } from "@/lib/spell/service";
 import { analyze, formatMinutes, READING_WPM, SPEAKING_WPM } from "@/lib/stats/stats";
 import { collectHeadings, currentHeading, indentSteps, sameHeadings, type OutlineNodeLike } from "@/lib/editor/outline";
 
@@ -170,10 +170,23 @@ export function SpellTab({ enabled, ready, errors, personal, onEnabled, onJump, 
       <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm hover:bg-hover">
         <span>
           <span className="block font-medium">Check spelling</span>
-          <span className="block text-xs text-muted">English (US)</span>
+          <span className="block text-xs text-muted">English</span>
         </span>
         <input type="checkbox" role="switch" checked={enabled} onChange={(e) => onEnabled(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />
       </label>
+      {enabled && (
+        <section>
+          <h3 id="spelling-choice" className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted">Spelling</h3>
+          <div role="group" aria-labelledby="spelling-choice" className="flex gap-1 px-3">
+            {([["us", "US"], ["gb", "British"], ["both", "Both"]] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={getVariant() === value} onClick={() => setVariant(value)}
+                className={cn("flex-1 rounded-md border border-line px-2 py-1.5 text-sm hover:bg-hover", getVariant() === value && "border-accent bg-accent-soft font-medium text-accent")}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {enabled && (
         <section>
           <h3 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted">In this note</h3>
